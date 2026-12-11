@@ -72,6 +72,56 @@ services:
       - ./database/postgres/enable_synchronous_replication.sh:/usr/local/bin/enable_synchronous_replication.sh:ro
     entrypoint: ["/bin/sh", "/usr/local/bin/enable_synchronous_replication.sh"]
 
+  etcd1:
+    image: quay.io/coreos/etcd:v3.7.0
+    restart: unless-stopped
+    volumes:
+      - etcd1_data:/etcd-data
+    command:
+      - /usr/local/bin/etcd
+      - --name=etcd1
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd1:2379
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://etcd1:2380
+      - --initial-cluster=etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      - --initial-cluster-state=new
+      - --initial-cluster-token=studyspot-etcd
+
+  etcd2:
+    image: quay.io/coreos/etcd:v3.7.0
+    restart: unless-stopped
+    volumes:
+      - etcd2_data:/etcd-data
+    command:
+      - /usr/local/bin/etcd
+      - --name=etcd2
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd2:2379
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://etcd2:2380
+      - --initial-cluster=etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      - --initial-cluster-state=new
+      - --initial-cluster-token=studyspot-etcd
+
+  etcd3:
+    image: quay.io/coreos/etcd:v3.7.0
+    restart: unless-stopped
+    volumes:
+      - etcd3_data:/etcd-data
+    command:
+      - /usr/local/bin/etcd
+      - --name=etcd3
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd3:2379
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://etcd3:2380
+      - --initial-cluster=etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      - --initial-cluster-state=new
+      - --initial-cluster-token=studyspot-etcd
   redis:
     image: redis:7
     restart: unless-stopped
@@ -242,3 +292,6 @@ volumes:
   pgdata:
   pgdata_replica:
   mosquittodata:
+  etcd1_data:
+  etcd2_data:
+  etcd3_data:
