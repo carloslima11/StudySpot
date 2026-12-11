@@ -15,8 +15,7 @@ services:
       interval: "5s"
       timeout: "3s"
       retries: 10
-    ports:
-      - "127.0.0.1:15432:5432"
+
 
   postgres-replication-role:
     image: postgres:18
@@ -185,7 +184,7 @@ services:
     image: haproxy:3.2-alpine
     restart: unless-stopped
     ports:
-      - "127.0.0.1:15433:5000"
+      - "127.0.0.1:15432:5000"
       - "127.0.0.1:7000:7000"
     volumes:
       - ./database/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
@@ -194,7 +193,7 @@ services:
         condition: service_started
       patroni2:
         condition: service_started
-        
+
   redis:
     image: redis:7
     restart: unless-stopped
@@ -210,12 +209,12 @@ services:
     build: ./backend/auth_service
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@haproxy:5000/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
       TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY}
     depends_on:
-      postgres:
-        condition: service_healthy
+      haproxy:
+        condition: service_started
       redis:
         condition: service_healthy
     healthcheck:
@@ -232,12 +231,12 @@ services:
     build: ./backend/auth_service
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@haproxy:5000/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
       TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY}
     depends_on:
-      postgres:
-        condition: service_healthy
+      haproxy:
+        condition: service_started
       redis:
         condition: service_healthy
     healthcheck:
@@ -289,8 +288,8 @@ services:
     build: ./backend/booking_service
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
+      haproxy:
+        condition: service_started
       redis:
         condition: service_healthy
     healthcheck:
@@ -303,7 +302,7 @@ services:
       timeout: "3s"
       retries: 3
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@haproxy:5000/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
       MQTT_ATIVO: ${MQTT_ATIVO:-false}
       MQTT_HOST: mosquitto
@@ -317,8 +316,8 @@ services:
     build: ./backend/booking_service
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
+      haproxy:
+        condition: service_started
       redis:
         condition: service_healthy
     healthcheck:
@@ -331,7 +330,7 @@ services:
       timeout: "3s"
       retries: 3
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@haproxy:5000/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
       MQTT_ATIVO: ${MQTT_ATIVO:-false}
       MQTT_HOST: mosquitto
