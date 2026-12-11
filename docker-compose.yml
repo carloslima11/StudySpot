@@ -122,6 +122,65 @@ services:
       - --initial-cluster=etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
       - --initial-cluster-state=new
       - --initial-cluster-token=studyspot-etcd
+
+  patroni1:
+    build:
+      context: .
+      dockerfile: database/patroni/Dockerfile
+    restart: unless-stopped
+    volumes:
+      - ./database/patroni/patroni.yml:/etc/patroni.yml:ro
+      - patroni1_data:/var/lib/postgresql
+    environment:
+      PATRONI_NAME: patroni1
+      PATRONI_SCOPE: studyspot
+      PATRONI_ETCD3_HOSTS: "'etcd1:2379','etcd2:2379','etcd3:2379'"
+      PATRONI_RESTAPI_LISTEN: 0.0.0.0:8008
+      PATRONI_RESTAPI_CONNECT_ADDRESS: patroni1:8008
+      PATRONI_POSTGRESQL_LISTEN: 0.0.0.0:5432
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: patroni1:5432
+      PATRONI_POSTGRESQL_DATA_DIR: /var/lib/postgresql/18/docker
+      PATRONI_SUPERUSER_USERNAME: ${POSTGRES_USER}
+      PATRONI_SUPERUSER_PASSWORD: ${POSTGRES_PASSWORD}
+      PATRONI_REPLICATION_USERNAME: studyspot_replicator
+      PATRONI_REPLICATION_PASSWORD: ${POSTGRES_REPLICATION_PASSWORD:?Definir POSTGRES_REPLICATION_PASSWORD no ficheiro .env}
+    depends_on:
+      etcd1:
+        condition: service_started
+      etcd2:
+        condition: service_started
+      etcd3:
+        condition: service_started
+
+  patroni2:
+    build:
+      context: .
+      dockerfile: database/patroni/Dockerfile
+    restart: unless-stopped
+    volumes:
+      - ./database/patroni/patroni.yml:/etc/patroni.yml:ro
+      - patroni2_data:/var/lib/postgresql
+    environment:
+      PATRONI_NAME: patroni2
+      PATRONI_SCOPE: studyspot
+      PATRONI_ETCD3_HOSTS: "'etcd1:2379','etcd2:2379','etcd3:2379'"
+      PATRONI_RESTAPI_LISTEN: 0.0.0.0:8008
+      PATRONI_RESTAPI_CONNECT_ADDRESS: patroni2:8008
+      PATRONI_POSTGRESQL_LISTEN: 0.0.0.0:5432
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: patroni2:5432
+      PATRONI_POSTGRESQL_DATA_DIR: /var/lib/postgresql/18/docker
+      PATRONI_SUPERUSER_USERNAME: ${POSTGRES_USER}
+      PATRONI_SUPERUSER_PASSWORD: ${POSTGRES_PASSWORD}
+      PATRONI_REPLICATION_USERNAME: studyspot_replicator
+      PATRONI_REPLICATION_PASSWORD: ${POSTGRES_REPLICATION_PASSWORD:?Definir POSTGRES_REPLICATION_PASSWORD no ficheiro .env}
+    depends_on:
+      etcd1:
+        condition: service_started
+      etcd2:
+        condition: service_started
+      etcd3:
+        condition: service_started
+
   redis:
     image: redis:7
     restart: unless-stopped
@@ -295,3 +354,5 @@ volumes:
   etcd1_data:
   etcd2_data:
   etcd3_data:
+  patroni1_data:
+  patroni2_data:
