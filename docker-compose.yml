@@ -181,6 +181,20 @@ services:
       etcd3:
         condition: service_started
 
+  haproxy:
+    image: haproxy:3.2-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:15433:5000"
+      - "127.0.0.1:7000:7000"
+    volumes:
+      - ./database/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+      patroni1:
+        condition: service_started
+      patroni2:
+        condition: service_started
+        
   redis:
     image: redis:7
     restart: unless-stopped
