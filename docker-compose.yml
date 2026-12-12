@@ -360,6 +360,27 @@ services:
       booking2:
         condition: service_healthy
 
+  web2:
+    build: ./frontend/web_client
+    restart: unless-stopped
+    environment:
+      WEB_SECRET_KEY: ${WEB_SECRET_KEY:?Definir WEB_SECRET_KEY no ficheiro .env}
+      SESSION_COOKIE_SECURE: "true"
+      SESSION_REDIS_URL: redis://redis:6379/1
+      AUTH_API_URL: http://nginx:8081/api/auth
+      BOOKING_API_URL: http://nginx:8081
+    depends_on:
+      redis:
+        condition: service_healthy
+      auth1:
+        condition: service_healthy
+      auth2:
+        condition: service_healthy
+      booking1:
+        condition: service_healthy
+      booking2:
+        condition: service_healthy
+
 volumes:
   pgdata:
   pgdata_replica:
