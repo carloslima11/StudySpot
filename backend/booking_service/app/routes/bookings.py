@@ -2,15 +2,18 @@ import logging
 from datetime import date, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 
 from app.core.config import Settings, get_settings
 from app.csp import Alternativas, ConfigCSP
-from app.deps import agora, get_cfg, get_locks, get_repo, utilizador_atual
+from app.deps import (administrador_atual, agora, cfg_realocacao, get_cfg, get_locks, get_repo,
+                       utilizador_atual)
+from app.ecra_checkin import (calcular_ecras, processar_checkin_ecra, publicar_ecras,
+                              topico_ecra_evento)
 from app.locks_redis import LocksRedis, RedisIndisponivel
 from app.qr_checkin import gerar_token
-from app.repo_sql import RepositorioSQL
-from app.schemas import (AlternativasOut, CriacaoOut, EsperaOut, HorarioAlternativo, OcupacaoOut,
+from app.repo_sql import RepositorioSQL, get_sessionmaker
+from app.schemas import (AlternativasOut, CheckinIn, CheckinOut, CriacaoOut, EsperaOut, HorarioAlternativo, OcupacaoOut,
                          QrOut, ReservaIn, ReservaOut, SalaOut)
 from app.servico_reservas import LockIndisponivel, criar_reserva, realocar_espera
 
@@ -42,6 +45,20 @@ def ocupacao(dia: Annotated[date, Query()],
     return [OcupacaoOut(sala_id=r.sala_id, inicio=r.inicio, fim=r.fim,
                         minha=r.utilizador_id == utilizador_id)
             for r in repo.reservas_ativas_nos_dias({dia})]
+
+
+def _segredo_checkin(settings: Settings) -> bytes:
+    segredo = settings.checkin_segredo.get_secret_value() if settings.checkin_segredo else ""
+    if not segredo:
+        raise HTTPException(status_code=503, detail="Check-in por QR code não configurado.")
+    return segredo.encode()
+
+
+@router.get("/salas/ecras")
+def ecras(repo: Annotated[RepositorioSQL, Depends(get_repo)],
+          settings: Annotated[Settings, Depends(get_settings)],
+          _: Annotated[int, Depends(administrador_atual)]):
+    return calcular_ecras(repo, agora(), _segredo_checkin(settings), settings)
 
 
 @router.get("/reservas/minhas", response_model=list[ReservaOut])
@@ -94,6 +111,32 @@ def criar(pedido: ReservaIn, resposta: Response,
         motivos=res.motivos, alternativas=_alternativas(res.alternativas))
 
 
+@router.post("/reservas/checkin", response_model=CheckinOut)
+def checkin_ecra(pedido: CheckinIn, request: Request,
+                 utilizador_id: Annotated[int, Depends(utilizador_atual)],
+                 repo: Annotated[RepositorioSQL, Depends(get_repo)],
+                 settings: Annotated[Settings, Depends(get_settings)]):
+    segredo = _segredo_checkin(settings)
+    momento = agora()
+    res = processar_checkin_ecra(
+        repo, utilizador_id, pedido.sala_id, pedido.token, segredo, momento,
+        timedelta(minutes=settings.antecedencia_checkin_minutos))
+    if not res.ok:
+        raise HTTPException(status_code=res.codigo_http, detail=res.mensagem)
+    publicador = getattr(request.app.state, "mqtt", None)
+    if publicador is not None and not res.ja_feito:
+        try:
+            publicador.publicar(topico_ecra_evento(pedido.sala_id),
+                                {"tipo": "checkin", "ok": True, "mensagem": res.mensagem,
+                                 "fim": res.reserva.fim.strftime("%H:%M")})
+            publicar_ecras(get_sessionmaker(), publicador, momento, segredo, settings,
+                           sala_id=pedido.sala_id)
+        except Exception:
+            log.exception("check-in registado, mas o ecrã da sala não foi atualizado")
+    return CheckinOut(mensagem=res.mensagem, ja_feito=res.ja_feito,
+                      reserva=ReservaOut.model_validate(res.reserva))
+
+
 @router.delete("/reservas/{reserva_id}", response_model=ReservaOut)
 def cancelar(reserva_id: int,
              utilizador_id: Annotated[int, Depends(utilizador_atual)],
@@ -111,7 +154,7 @@ def cancelar(reserva_id: int,
                                    "ou que já terminou.")
     if estado_antes == "confirmada":
         try:
-            realocar_espera(repo, locks, agora=momento, cfg=cfg)
+            realocar_espera(repo, locks, agora=momento, cfg=cfg_realocacao(cfg))
         except Exception:
             log.exception("cancelamento feito, mas a realocação da lista de espera falhou")
     return reserva

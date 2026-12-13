@@ -22,12 +22,16 @@ class Settings(BaseSettings):
     mqtt_ativo: bool = False
     mqtt_host: str = "localhost"
     mqtt_port: int = 11883
-    mqtt_topico_checkin: str = "studyspot/salas/+/checkin"
+    mqtt_topico_checkin: str = "$share/booking/studyspot/salas/+/checkin"
     checkin_segredo: Optional[SecretStr] = None
     qr_validade_segundos: int = 120
+    checkin_url_base: str = "https://localhost:8443"
+    ecra_periodo_segundos: int = 30
+    ecra_validade_segundos: int = 300
 
     slot_minutos: int = 30
     limite_diario_horas: float = 4.0
+    csp_estrategia_realocacao: str = "adaptativa"
     tolerancia_checkin_minutos: int = 15
     antecedencia_checkin_minutos: int = 15
     lock_ttl_ms: int = 5000

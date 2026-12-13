@@ -104,6 +104,13 @@ class SubscritorCheckin:
             pass
         self._ligado.clear()
 
+    def publicar(self, topico: str, dados: Any, retain: bool = False) -> bool:
+        if not self.ligado:
+            return False
+        info = self._cliente.publish(topico, json.dumps(dados, ensure_ascii=False),
+                                     qos=1, retain=retain)
+        return info.rc == 0
+
     def _ao_ligar(self, cliente, _dados, _flags, reason_code, _props=None) -> None:
         if getattr(reason_code, "is_failure", False):
             log.warning("ligação ao broker recusada: %s", reason_code)

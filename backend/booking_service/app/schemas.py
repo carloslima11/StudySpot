@@ -97,8 +97,85 @@ class QrOut(BaseModel):
     check_in_feito: bool
 
 
+class CheckinIn(BaseModel):
+    sala_id: int = Field(gt=0)
+    token: str = Field(min_length=8, max_length=128)
+
+
+class CheckinOut(BaseModel):
+    mensagem: str
+    ja_feito: bool
+    reserva: ReservaOut
+
+
 class CriacaoOut(BaseModel):
     estado: str
     reserva: Optional[ReservaOut] = None
     motivos: list[str] = []
     alternativas: Optional[AlternativasOut] = None
+
+
+class SalaIn(BaseModel):
+    nome: str = Field(min_length=1, max_length=100)
+    capacidade: int = Field(gt=0, le=500)
+    abertura: time
+    fecho: time
+    ativa: bool = True
+
+
+class SalaAlteracaoIn(SalaIn):
+    confirmar: bool = False
+
+
+class SalaAdminOut(SalaOut):
+    reservas_futuras: int = 0
+
+
+class MudancaOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    reserva_id: int
+    utilizador_id: int
+    inicio: datetime
+    fim: datetime
+    n_pessoas: int
+    motivo: str
+    nova_sala_id: Optional[int] = None
+
+
+class AlteracaoSalaOut(BaseModel):
+    sala: SalaOut
+    movidas: list[MudancaOut] = []
+    canceladas: list[MudancaOut] = []
+
+
+class NoShowOut(BaseModel):
+    reserva_id: int
+    utilizador_id: int
+    sala_id: int
+    inicio: datetime
+    fim: datetime
+    n_pessoas: int
+
+
+class RealocacaoOut(BaseModel):
+    reserva_id: int
+    espera_id: Optional[int] = None
+    utilizador_id: int
+    sala_id: int
+    inicio: datetime
+    fim: datetime
+    n_pessoas: int
+    estado: str
+    pedido_em: Optional[datetime] = None
+    origem: str
+    reserva_origem_id: Optional[int] = None
+    sala_inicial_id: Optional[int] = None
+
+
+class OcorrenciasOut(BaseModel):
+    desde: datetime
+    ate: datetime
+    reservas_no_periodo: int
+    no_shows: list[NoShowOut] = []
+    realocacoes: list[RealocacaoOut] = []

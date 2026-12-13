@@ -1,0 +1,41 @@
+{% extends "app_base.html" %}
+{% block title %}Check-in · {{ sala }} · StudySpot{% endblock %}
+
+{% block pagina %}
+<section class="cabeca">
+  <p class="eyebrow">CHECK-IN</p>
+  <h1 class="titulo">{{ sala }}</h1>
+</section>
+
+<div class="checkin-caixa">
+  {% if resultado is none %}
+    <div class="bloco checkin-cartao">
+      <p class="sub">Leste o QR do ecrã da {{ sala }}. Confirma para registar a tua chegada.</p>
+      <form method="POST" action="{{ url_for('checkin.checkin', sala_id=sala_id) }}">
+        <input type="hidden" name="t" value="{{ token }}">
+        <button type="submit" class="btn btn-grande">Fazer check-in <span>→</span></button>
+      </form>
+    </div>
+  {% elif resultado.ok %}
+    <div class="bloco checkin-cartao checkin-ok" role="status">
+      <span class="checkin-icone" aria-hidden="true">✓</span>
+      <h2>{{ resultado.mensagem }}</h2>
+      <p class="sub">A sala é tua até às {{ resultado.fim | hora }}. Bom estudo.</p>
+      <a class="btn btn-auto" href="{{ url_for('reservas.minhas') }}">As minhas reservas <span>→</span></a>
+    </div>
+  {% else %}
+    <div class="bloco checkin-cartao checkin-falha" role="alert">
+      <span class="checkin-icone" aria-hidden="true">✕</span>
+      <h2>Check-in não registado</h2>
+      <p class="sub">{{ resultado.mensagem }}</p>
+      {% if resultado.repetir and token %}
+      <form method="POST" action="{{ url_for('checkin.checkin', sala_id=sala_id) }}">
+        <input type="hidden" name="t" value="{{ token }}">
+        <button type="submit" class="btn btn-auto">Tentar outra vez <span>→</span></button>
+      </form>
+      {% endif %}
+      <a class="link" href="{{ url_for('reservas.minhas') }}">← As minhas reservas</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
