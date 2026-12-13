@@ -1,0 +1,78 @@
+# Ecrã da sala — firmware ESP32
+
+Firmware do dispositivo IoT à porta de cada sala. Liga-se ao Wi-Fi e ao broker MQTT do StudySpot, recebe o estado da sala em `studyspot/salas/<SALA_ID>/ecra` e mostra no ecrã o QR code de check-in, o nome da sala, o estado e as reservas. Quando o estudante faz check-in, recebe o evento em `studyspot/salas/<SALA_ID>/ecra/evento` e mostra a confirmação. O dispositivo só lê: não publica nada e não guarda o segredo dos tokens.
+
+O fluxo completo e o formato das mensagens estão em `_documentacao/04_documentacao_tecnica/checkin_iot.md`.
+
+## Placas suportadas
+
+| Ambiente (`-e`) | Placa | Ecrã |
+|---|---|---|
+| `cyd` (por omissão) | ESP32-2432S028R ("Cheap Yellow Display") | ILI9341 2,8", 320×240, já integrado |
+| `cyd_usbc` | ESP32-32E 2,8" com USB-C (E32R28T, vendida também pela Hosyond) | ILI9341V 2,8", 320×240, já integrado |
+| `tdisplay` | LilyGO TTGO T-Display | ST7789 1,14", 240×135, já integrado |
+| `esp32dev_ili9341` | ESP32 DevKit + módulo ILI9341 SPI (2,4" ou 2,8") | ligado por fios (tabela abaixo) |
+
+Nas placas `cyd` e `cyd_usbc`, o LED RGB acende verde num check-in aceite e vermelho num recusado.
+
+Para saber qual escolher: a placa com micro-USB e módulo ESP32-WROOM-32 é a `cyd`; a placa com USB-C e módulo ESP32-WROOM-32E é a `cyd_usbc` (LED vermelho no GPIO 22; o GPIO 4 liga o amplificador e fica desligado). Se o ecrã ficar branco ou com as cores trocadas, experimentar a outra.
+
+### Ligações do `esp32dev_ili9341`
+
+| Módulo ILI9341 | ESP32 DevKit |
+|---|---|
+| VCC | 3V3 |
+| GND | GND |
+| CS | GPIO 15 |
+| RESET | GPIO 4 |
+| DC | GPIO 2 |
+| SDI (MOSI) | GPIO 23 |
+| SCK | GPIO 18 |
+| LED | 3V3 |
+| SDO (MISO) | GPIO 19 |
+
+Um buzzer ativo opcional liga a um GPIO livre (por exemplo 27) e ao GND; define `BUZZER_PIN` em `config_ecra.h`.
+
+## Configuração
+
+1. Copiar `include/config_ecra.example.h` para `include/config_ecra.h` (ignorado pelo Git);
+2. Preencher:
+
+| Constante | Valor |
+|---|---|
+| `WIFI_SSID`, `WIFI_PASSWORD` | Rede Wi-Fi (2,4 GHz) onde está o computador com o Docker |
+| `MQTT_HOST` | IP desse computador na rede local (no Mac: `ipconfig getifaddr en0`) |
+| `MQTT_PORT` | `11883` (porta publicada pelo Docker Compose) |
+| `MQTT_USER`, `MQTT_PASSWORD` | Vazios enquanto o broker aceitar ligações anónimas; preencher quando o broker tiver autenticação |
+| `MQTT_TLS`, `MQTT_CA_CERT` | `1` e o certificado da CA (PEM) se o broker usar TLS |
+| `SALA_ID` | Número da sala (1 a 4 nas salas de teste) |
+
+No `.env` do projeto, para o ESP32 e o telemóvel chegarem ao servidor: `MQTT_ATIVO=true`, `CHECKIN_SEGREDO` preenchido, `BIND_IP=0.0.0.0` e `CHECKIN_URL_BASE=https://<IP do computador>:8443`. Depois, `docker compose up -d`.
+
+## Compilar e carregar
+
+Com o PlatformIO (`pip install platformio` no `.venv`, ou a extensão PlatformIO):
+
+```bash
+cd firmware/ecra_sala
+pio run                          # compila para a placa cyd
+pio run -e cyd_usbc              # placa com USB-C
+pio run -e tdisplay              # outra placa
+pio run -t upload                # compila e carrega pela USB
+pio device monitor               # mensagens da placa (115200 baud)
+```
+
+Na primeira compilação o PlatformIO descarrega a plataforma ESP32 (Arduino 2.0.17) e as bibliotecas fixadas no `platformio.ini`: PubSubClient 2.8, ArduinoJson 7.2.1 e TFT_eSPI 2.5.43. O gerador de QR code (Nayuki, licença MIT) está incluído em `lib/qrcodegen`.
+
+Se a placa não aparecer na USB no macOS, usar um cabo de dados (não só de carga) e confirmar com `ls /dev/cu.*`.
+
+## Comportamento
+
+- Sem Wi-Fi ou sem broker, o ecrã diz o que falta e o firmware tenta de novo sozinho (Wi-Fi a cada 15 s, broker com espera crescente até 30 s);
+- O QR só é mostrado enquanto é válido: com o relógio acertado por NTP compara com `expira_em`; sem NTP, esconde-o 4 minutos depois da última mensagem;
+- O QR é gerado com correção de erros baixa e a maior escala que cabe no ecrã (4 px por módulo no `cyd`, 2 px no `tdisplay` para um endereço com IP);
+- Acentos recebidos do servidor são convertidos para letras simples, porque as fontes do ecrã só têm ASCII.
+
+## Verificação
+
+As placas `cyd`, `tdisplay` e `esp32dev_ili9341` compilam sem erros nem avisos do código do projeto (Arduino ESP32 2.0.17), com e sem TLS. A leitura do JSON, a conversão de texto e a geração do QR foram testadas no computador. O `cyd_usbc` usa o mesmo código e só muda os pinos dos LED.

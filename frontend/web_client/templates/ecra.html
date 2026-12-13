@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Ecrã · {{ ecra.sala }} · StudySpot{% endblock %}
+
+{% block content %}
+<meta http-equiv="refresh" content="{{ ecra.renovar_em_segundos }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+<main class="ecra ecra-{{ ecra.estado }}">
+  <header class="ecra-topo">
+    <span class="ecra-sala">{{ ecra.sala }}</span>
+    <span class="ecra-estado ecra-{{ ecra.estado }}">{{ {'livre': 'LIVRE', 'aguarda_checkin': 'À ESPERA DE CHECK-IN', 'ocupada': 'EM USO'}.get(ecra.estado, ecra.estado) }}</span>
+  </header>
+  <div class="ecra-corpo">
+    {% if svg %}
+      <div class="qr ecra-qr" role="img" aria-label="QR code de check-in da {{ ecra.sala }}">{{ svg }}</div>
+    {% else %}
+      <code class="token">{{ ecra.url }}</code>
+    {% endif %}
+    <div class="ecra-info">
+      <p class="ecra-instrucao">Lê com o telemóvel para fazer check-in</p>
+      {% if ecra.reserva %}
+        <p>Agora: <strong>{{ ecra.reserva.inicio }}–{{ ecra.reserva.fim }}</strong>{% if ecra.reserva.check_in %} · check-in feito{% endif %}</p>
+      {% endif %}
+      {% if ecra.proxima %}
+        <p>A seguir: <strong>{{ ecra.proxima.inicio }}–{{ ecra.proxima.fim }}</strong></p>
+      {% endif %}
+      <p class="ecra-rodape">Código válido até às {{ ecra.expira_dt.strftime('%H:%M:%S') }} · renova-se a cada {{ ecra.renovar_em_segundos }} s</p>
+    </div>
+  </div>
+</main>
+{% endblock %}

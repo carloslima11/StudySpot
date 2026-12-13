@@ -1,0 +1,42 @@
+{% extends "app_base.html" %}
+{% block title %}Check-in · {{ sala.nome }} · StudySpot{% endblock %}
+
+{% block pagina %}
+<section class="cabeca">
+  <p class="eyebrow">{{ inicio | dia_curto }} · {{ inicio | hora }}—{{ fim | hora }}</p>
+  <h1 class="titulo">Check-in · {{ sala.nome }}</h1>
+  <p class="sub">O check-in faz-se com o teu telemóvel, a partir do ecrã que está à porta da sala.</p>
+</section>
+
+<div class="colunas">
+  <div class="bloco qr-bloco">
+    {% if fase == 'feito' %}
+      <div class="alert ok">Check-in feito. A sala é tua até às {{ fim | hora }}.</div>
+    {% elif fase == 'cedo' %}
+      <div class="alert info">O check-in abre às {{ abre | hora }}, 15 minutos antes do início.</div>
+    {% elif fase == 'aberto' %}
+      <div class="alert ok">O check-in está aberto até às {{ limite | hora }}.</div>
+    {% else %}
+      <div class="alert erro">Esta reserva já não aceita check-in.</div>
+    {% endif %}
+    <div class="ecra-mini" aria-hidden="true">
+      <span class="ecra-mini-sala">{{ sala.nome }}</span>
+      <span class="ecra-mini-qr"></span>
+      <span class="ecra-mini-txt">LÊ PARA FAZER CHECK-IN</span>
+    </div>
+  </div>
+  <div class="bloco-dir">
+    <div class="bloco">
+      <h2>Como funciona</h2>
+      <ol class="passos">
+        <li>Vai à {{ sala.nome }}. À porta está um ecrã com um QR code que muda a cada 30 segundos.</li>
+        <li>Abre a câmara do telemóvel e lê o QR. Abre-se a página do StudySpot.</li>
+        <li>Se for preciso, inicia sessão. Depois toca em <strong>Fazer check-in</strong>.</li>
+        <li>O ecrã da sala confirma e passa a mostrar a sala como em uso.</li>
+      </ol>
+      <p class="nota">Sem check-in até às {{ limite | hora }}, a reserva é libertada para quem está na lista de espera.</p>
+      <a class="link" href="{{ url_for('reservas.minhas') }}">← Voltar às minhas reservas</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
