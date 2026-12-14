@@ -1,14 +1,12 @@
-import json
-from datetime import datetime, time, timedelta, timezone
+from datetime import datetime, time, timedelta
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from app.core.config import Settings, get_settings
-from app.deps import administrador_atual, get_repo, utilizador_atual
+from app.deps import get_repo, utilizador_atual
 from app.ecra_checkin import (calcular_ecras, estado_ecra, processar_checkin_ecra,
                               topico_ecra, topico_ecra_evento, url_checkin)
 from app.main import app
@@ -141,37 +139,12 @@ def test_topicos_e_url():
     assert url_checkin("https://h/", 3, "SR1.3.1.ab") == "https://h/checkin/3?t=SR1.3.1.ab"
 
 
-class RedisSessao:
-    def __init__(self, perfil):
-        self.valor = json.dumps({
-            "utilizador_id": 5, "perfil": perfil,
-            "expira_em": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()})
-
-    def get(self, _chave):
-        return self.valor
-
-    def expire(self, _chave, _segundos):
-        return True
-
-    def delete(self, _chave):
-        return 1
-
-
-def test_administrador_atual_exige_perfil():
-    assert administrador_atual(redis=RedisSessao("administrador"),
-                               authorization="Bearer t") == 5
-    with pytest.raises(HTTPException) as erro:
-        administrador_atual(redis=RedisSessao("estudante"), authorization="Bearer t")
-    assert erro.value.status_code == 403
-
-
 @pytest.fixture
 def cliente():
     reserva = _reserva(1, 1, datetime(2026, 12, 2, 10, 0), datetime(2026, 12, 2, 11, 0))
     repo = RepoCheckin([reserva])
     app.dependency_overrides[get_repo] = lambda: repo
     app.dependency_overrides[utilizador_atual] = lambda: 7
-    app.dependency_overrides[administrador_atual] = lambda: 1
     app.dependency_overrides[get_settings] = lambda: Settings(
         checkin_segredo=SecretStr(SEGREDO.decode()), checkin_url_base="https://x")
     try:
@@ -190,11 +163,3 @@ def test_rota_checkin(cliente, monkeypatch):
     assert reserva.check_in_em == AGORA
     r = c.post("/api/reservas/checkin", json={"sala_id": 2, "token": token})
     assert r.status_code == 400
-
-
-def test_rota_ecras(cliente, monkeypatch):
-    c, _ = cliente
-    monkeypatch.setattr("app.routes.bookings.agora", lambda: AGORA)
-    r = c.get("/api/salas/ecras")
-    assert r.status_code == 200
-    assert r.json()[0]["estado"] == "aguarda_checkin"

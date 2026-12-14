@@ -68,7 +68,7 @@ Compilar e carregar: `pio run -t upload` dentro de `firmware/ecra_sala`. As trê
 | `BIND_IP=0.0.0.0` | Publica as portas 8443, 8080 e 11883 na rede local, para o ESP32 e o telemóvel |
 | `TAREFA_PERIODICA_ATIVA=true` | Liberta reservas sem check-in e realoca a lista de espera |
 
-Sem o ESP32, a página de administrador `/admin/ecras/<id>` mostra exatamente o mesmo ecrã.
+O projeto não inclui um painel web de administração dos ecrãs. O estado é publicado pelo serviço de reservas diretamente no tópico MQTT de cada sala.
 
 ## Segurança do broker
 

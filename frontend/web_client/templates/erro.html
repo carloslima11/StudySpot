@@ -1,0 +1,12 @@
+{% extends "app_base.html" %}
+
+{% block title %}{{ titulo }} · StudySpot{% endblock %}
+
+{% block pagina %}
+<section class="cabeca">
+  <p class="eyebrow">ERRO {{ codigo }}</p>
+  <h1 class="titulo">{{ titulo }}</h1>
+  <p class="sub">{{ mensagem }}</p>
+  <a class="btn" href="{{ destino }}">{{ acao }}</a>
+</section>
+{% endblock %}

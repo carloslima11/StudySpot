@@ -92,9 +92,6 @@ class BookingAPI:
         return self._pedido("POST", "/api/reservas/checkin",
                             json={"sala_id": sala_id, "token": token})
 
-    def ecras(self) -> list[dict]:
-        return self._lista("/api/salas/ecras")
-
     def vivo(self, caminho: str) -> bool:
         try:
             return self._pedido("GET", caminho).ok

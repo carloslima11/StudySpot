@@ -8,8 +8,7 @@ from redis.exceptions import RedisError
 from werkzeug.exceptions import HTTPException
 
 from config import Config
-from routes.admin import admin_bp
-from routes.ajuda import ajuda_bp
+
 from routes.auth import auth_bp
 from routes.checkin import checkin_bp
 from routes.conta import conta_bp
@@ -32,8 +31,6 @@ def create_app(config_overrides: Mapping[str, Any] | None = None) -> Flask:
     app.register_blueprint(conta_bp)
     app.register_blueprint(reservas_bp)
     app.register_blueprint(checkin_bp)
-    app.register_blueprint(admin_bp)
-    app.register_blueprint(ajuda_bp)
 
     @app.before_request
     def validar_sessao_central():
