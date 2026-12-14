@@ -13,7 +13,7 @@ O token muda a cada 30 s e é válido durante mais 5 minutos (tempo para iniciar
 
 ## Contrato MQTT
 
-Broker: `mosquitto`, porta 11883 no anfitrião (1883 dentro da rede Docker).
+Broker: `mosquitto`, porta TLS 11883 no anfitrião e 8883 dentro da rede Docker.
 
 `studyspot/salas/<id>/ecra` (retido, JSON):
 
@@ -54,7 +54,7 @@ O que o firmware faz:
 - No evento de check-in, mostra "CHECK-IN FEITO" durante 6 s e acende o LED verde (na `cyd`) ou o buzzer, se existir;
 - Sem Wi-Fi ou sem broker, mostra o que falta e volta a tentar sozinho.
 
-Configuração em `firmware/ecra_sala/include/config_ecra.h` (copiado de `config_ecra.example.h`, ignorado pelo Git): rede Wi-Fi, IP do computador com o Docker, porta 11883, número da sala e, quando o broker tiver autenticação, utilizador e palavra-passe.
+Configuração em `firmware/ecra_sala/include/config_ecra.h` (copiado de `config_ecra.example.h`, ignorado pelo Git): rede Wi-Fi, IP do computador com o Docker, porta 11883, número da sala, utilizador/palavra-passe próprios e certificado da CA MQTT.
 
 Compilar e carregar: `pio run -t upload` dentro de `firmware/ecra_sala`. As três placas compilam sem erros (Arduino ESP32 2.0.17, PubSubClient 2.8, ArduinoJson 7.2.1, TFT_eSPI 2.5.43, QR Code generator da Nayuki 1.8.0).
 
@@ -72,31 +72,20 @@ O projeto não inclui um painel web de administração dos ecrãs. O estado é p
 
 ## Segurança do broker
 
-**Problema:** com `allow_anonymous true` e `BIND_IP=0.0.0.0`, qualquer dispositivo da rede pode ligar-se ao broker e publicar num tópico de ecrã. Os tokens continuam protegidos pelo HMAC (um ecrã falso não consegue gerar um QR válido), mas pode mostrar informação errada ou um QR que leve a outro sítio.
+**Configuração aplicada:** o broker exige autenticação, restringe os tópicos por função através de ACL e aceita apenas TLS. O utilizador `booking` é usado pelos serviços de reservas, `ecra-sala-1` só pode ler os tópicos do ecrã da Sala 1 e `dispositivo` só pode publicar check-ins e ler os respetivos resultados. A chave privada e as palavras-passe não são guardadas no Git.
 
-**Solução:** autenticação e listas de acesso (ACL) no Mosquitto, e TLS se a rede não for de confiança.
+Para provisionar uma instalação local:
 
-1. `mosquitto/mosquitto.conf`: `allow_anonymous false`, `password_file /mosquitto/config/passwords` e `acl_file /mosquitto/config/acl`;
-2. Um utilizador por papel, criado com `mosquitto_passwd` (as palavras-passe ficam só no `.env` e no ficheiro de palavras-passe, nunca no Git):
-   - `booking`: usado pelos dois serviços de reservas;
-   - `ecra-sala-1`, `ecra-sala-2`, …: um por ESP32;
-3. ACL com o mínimo de permissões:
+1. Define `MQTT_BOOKING_PASSWORD`, `MQTT_SCREEN_PASSWORD` e `MQTT_DEVICE_PASSWORD` no `.env` (gera cada uma com `openssl rand -hex 32`);
+2. Gera a CA e o certificado do broker com `sh mosquitto/generate_tls_certs.sh <IP_DO_COMPUTADOR>`;
+3. Cria o ficheiro de palavras-passe com `docker compose --profile mqtt-setup run --rm mosquitto-passwords`;
+4. Copia `.certs/mqtt/ca.crt` para `MQTT_CA_CERT` em `firmware/ecra_sala/include/config_ecra.h`;
+5. Inicia/recria os serviços com `docker compose up -d --build`.
 
-   ```
-   user booking
-   topic readwrite studyspot/salas/#
-
-   pattern read studyspot/salas/+/ecra
-   pattern read studyspot/salas/+/ecra/evento
-   ```
-
-   Os ESP32 só podem ler; só o serviço de reservas pode publicar. Para prender cada ecrã à sua sala, usar uma linha por utilizador (`user ecra-sala-1` + `topic read studyspot/salas/1/ecra/#`);
-4. No serviço de reservas, passar o utilizador e a palavra-passe ao cliente MQTT (`username_pw_set`) a partir de duas variáveis novas do `.env`;
-5. No ESP32, preencher `MQTT_USER` e `MQTT_PASSWORD` em `config_ecra.h` (o firmware já os usa);
-6. Opcional, TLS na porta 8883 do Mosquitto (`listener 8883`, `certfile`, `keyfile`) e, no ESP32, `MQTT_TLS 1` com o certificado da CA em `MQTT_CA_CERT`. Evita que as palavras-passe e as mensagens circulem em claro na rede.
+O dispositivo QR simulado usa `MQTT_DEVICE_USER`, `MQTT_DEVICE_PASSWORD` e a CA em `.certs/mqtt/ca.crt`; exporta as duas variáveis antes de executar o script. Se o IP do computador mudar, regenera o certificado e atualiza o IP no firmware antes de compilar/carregar. A CA existente é reutilizada.
 
 ## Limitações
 
-- Enquanto a secção anterior não estiver aplicada, o broker aceita ligações anónimas.
+- A CA local é autoassinada e deve ser instalada no firmware; não substituas a verificação do certificado por uma ligação insegura.
 - O certificado HTTPS é autoassinado, por isso o telemóvel mostra um aviso na primeira vez.
 - Uma fotografia do QR enviada a quem não está na sala serve durante 5 minutos, mas só para quem tem uma reserva nessa sala e nesse horário.

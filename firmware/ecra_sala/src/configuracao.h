@@ -32,7 +32,7 @@
 #endif
 
 #ifndef MQTT_TLS
-#define MQTT_TLS 0
+#define MQTT_TLS 1
 #endif
 
 #ifndef MQTT_CA_CERT

@@ -1,0 +1,14 @@
+user booking
+topic read studyspot/salas/+/checkin
+topic write studyspot/salas/+/checkin/resultado
+topic write studyspot/salas/+/ecra
+topic write studyspot/salas/+/ecra/evento
+topic read $SYS/#
+
+user dispositivo
+topic write studyspot/salas/+/checkin
+topic read studyspot/salas/+/checkin/resultado
+
+user ecra-sala-1
+topic read studyspot/salas/1/ecra
+topic read studyspot/salas/1/ecra/evento

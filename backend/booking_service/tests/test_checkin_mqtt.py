@@ -1,12 +1,14 @@
 import importlib.util
+import sys
 from datetime import datetime, timedelta
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
 from app.checkin_mqtt import (EventoCheckin, EventoInvalido, interpretar_evento,
-                              processar_checkin, topico_checkin, topico_resultado)
+                              processar_checkin, SubscritorCheckin, topico_checkin,
+                              topico_resultado)
 from app.qr_checkin import gerar_token
 
 SEGREDO = b"segredo-de-teste-com-32-bytes!!!"
@@ -73,6 +75,44 @@ def test_qr_expirado_e_recusado():
 def test_qr_valido_mas_sem_reserva_ativa():
     r = processar_checkin(RepoCheckin(None), EventoCheckin(1, token()), SEGREDO, AGORA)
     assert not r.ok and r.reserva_id == 5
+
+
+def test_subscritor_configura_autenticacao_e_tls(monkeypatch):
+    chamadas = {}
+
+    class ClienteFalso:
+        def __init__(self, _versao):
+            pass
+
+        def username_pw_set(self, username, password):
+            chamadas["credenciais"] = (username, password)
+
+        def tls_set_context(self, contexto):
+            chamadas["contexto_tls"] = contexto
+
+        def reconnect_delay_set(self, **_kwargs):
+            pass
+
+    modulo_paho = ModuleType("paho")
+    modulo_mqtt = ModuleType("paho.mqtt")
+    modulo_cliente = ModuleType("paho.mqtt.client")
+    modulo_cliente.CallbackAPIVersion = SimpleNamespace(VERSION2=2)
+    modulo_cliente.Client = ClienteFalso
+    modulo_paho.mqtt = modulo_mqtt
+    modulo_mqtt.client = modulo_cliente
+    monkeypatch.setitem(sys.modules, "paho", modulo_paho)
+    monkeypatch.setitem(sys.modules, "paho.mqtt", modulo_mqtt)
+    monkeypatch.setitem(sys.modules, "paho.mqtt.client", modulo_cliente)
+    monkeypatch.setattr("ssl.create_default_context", lambda cafile: ("ca", cafile))
+
+    SubscritorCheckin(
+        "mosquitto", 8883, "studyspot/salas/+/checkin", lambda: None,
+        lambda: AGORA, SEGREDO, username="booking", password="senha-teste",
+        ca_file="/etc/mqtt/ca.crt",
+    )
+
+    assert chamadas["credenciais"] == ("booking", "senha-teste")
+    assert chamadas["contexto_tls"] == ("ca", "/etc/mqtt/ca.crt")
 
 
 def test_dispositivo_interpreta_os_argumentos():

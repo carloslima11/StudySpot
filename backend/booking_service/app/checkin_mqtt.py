@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import ssl
 import threading
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
@@ -75,7 +76,8 @@ class SubscritorCheckin:
     def __init__(self, host: str, port: int, topico: str, fabrica_sessao: Callable,
                  agora: Callable[[], datetime], segredo: bytes,
                  antecedencia: timedelta = timedelta(minutes=15),
-                 criar_repo: Optional[Callable] = None) -> None:
+                 criar_repo: Optional[Callable] = None, username: str = "",
+                 password: str = "", ca_file: str = "/etc/mqtt/ca.crt") -> None:
         import paho.mqtt.client as mqtt
         self._host, self._port, self._topico = host, port, topico
         self._fabrica_sessao, self._agora, self._segredo = fabrica_sessao, agora, segredo
@@ -83,6 +85,9 @@ class SubscritorCheckin:
         self._criar_repo = criar_repo
         self._ligado = threading.Event()
         self._cliente = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+        self._cliente.username_pw_set(username, password)
+        contexto_tls = ssl.create_default_context(cafile=ca_file)
+        self._cliente.tls_set_context(contexto_tls)
         self._cliente.reconnect_delay_set(min_delay=1, max_delay=30)
         self._cliente.on_connect = self._ao_ligar
         self._cliente.on_disconnect = self._ao_desligar

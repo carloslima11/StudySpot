@@ -296,18 +296,55 @@ services:
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - mosquittodata:/mosquitto/data
+      - mqttcerts:/mosquitto/certs:ro
+    environment:
+      MQTT_BOOKING_USER: ${MQTT_BOOKING_USER:-booking}
+      MQTT_BOOKING_PASSWORD: ${MQTT_BOOKING_PASSWORD:-}
     healthcheck:
-      test: ["CMD-SHELL", "mosquitto_sub -h localhost -p 1883 -t '$$SYS/#' -C 1 -W 3 || exit 1"]
+      test: ["CMD-SHELL", "mosquitto_sub -h localhost -p 8883 --cafile /mosquitto/certs/ca.crt -u \"$${MQTT_BOOKING_USER}\" -P \"$${MQTT_BOOKING_PASSWORD}\" -t '$$SYS/#' -C 1 -W 3 || exit 1"]
       interval: "5s"
       timeout: "5s"
       retries: 10
     ports:
-      - "${BIND_IP:-127.0.0.1}:11883:1883"
+      - "${BIND_IP:-127.0.0.1}:11883:8883"
+    depends_on:
+      mosquitto-certificates:
+        condition: service_completed_successfully
+
+  mosquitto-certificates:
+    image: eclipse-mosquitto:2
+    restart: "no"
+    user: "0:0"
+    volumes:
+      - ./.certs/mqtt:/source:ro
+      - ./mosquitto/acl:/source-acl/acl:ro
+      - mqttcerts:/certs
+      - ./mosquitto/install_certificates.sh:/install-certificates.sh:ro
+    entrypoint: ["/bin/sh", "/install-certificates.sh"]
+
+  mosquitto-passwords:
+    image: eclipse-mosquitto:2
+    profiles: ["mqtt-setup"]
+    restart: "no"
+    environment:
+      MQTT_BOOKING_USER: ${MQTT_BOOKING_USER:-booking}
+      MQTT_BOOKING_PASSWORD: ${MQTT_BOOKING_PASSWORD:-}
+      MQTT_SCREEN_USER: ${MQTT_SCREEN_USER:-ecra-sala-1}
+      MQTT_SCREEN_PASSWORD: ${MQTT_SCREEN_PASSWORD:-}
+      MQTT_DEVICE_USER: ${MQTT_DEVICE_USER:-dispositivo}
+      MQTT_DEVICE_PASSWORD: ${MQTT_DEVICE_PASSWORD:-}
+    volumes:
+      - mosquittodata:/mosquitto/data
+      - mqttcerts:/mosquitto/certs:ro
+      - ./mosquitto/create_passwords.sh:/create-passwords.sh:ro
+    entrypoint: ["/bin/sh", "/create-passwords.sh"]
 
   booking1:
     build: ./backend/booking_service
     restart: unless-stopped
     depends_on:
+      mosquitto-certificates:
+        condition: service_completed_successfully
       haproxy:
         condition: service_started
       redis:
@@ -326,17 +363,24 @@ services:
       REDIS_URL: redis://redis:6379/0
       MQTT_ATIVO: ${MQTT_ATIVO:-false}
       MQTT_HOST: mosquitto
-      MQTT_PORT: "1883"
+      MQTT_PORT: "8883"
+      MQTT_USERNAME: ${MQTT_BOOKING_USER:-booking}
+      MQTT_PASSWORD: ${MQTT_BOOKING_PASSWORD:-}
+      MQTT_CA_FILE: /etc/mqtt/ca.crt
       CHECKIN_SEGREDO: ${CHECKIN_SEGREDO:-}
       CHECKIN_URL_BASE: ${CHECKIN_URL_BASE:-https://localhost:8443}
       TAREFA_PERIODICA_ATIVA: ${TAREFA_PERIODICA_ATIVA:-false}
       AUTH_MODO_DEV: ${AUTH_MODO_DEV:-false}
       SEMEAR_SALAS: "true"
+    volumes:
+      - mqttcerts:/etc/mqtt:ro
 
   booking2:
     build: ./backend/booking_service
     restart: unless-stopped
     depends_on:
+      mosquitto-certificates:
+        condition: service_completed_successfully
       haproxy:
         condition: service_started
       redis:
@@ -355,11 +399,16 @@ services:
       REDIS_URL: redis://redis:6379/0
       MQTT_ATIVO: ${MQTT_ATIVO:-false}
       MQTT_HOST: mosquitto
-      MQTT_PORT: "1883"
+      MQTT_PORT: "8883"
+      MQTT_USERNAME: ${MQTT_BOOKING_USER:-booking}
+      MQTT_PASSWORD: ${MQTT_BOOKING_PASSWORD:-}
+      MQTT_CA_FILE: /etc/mqtt/ca.crt
       CHECKIN_SEGREDO: ${CHECKIN_SEGREDO:-}
       CHECKIN_URL_BASE: ${CHECKIN_URL_BASE:-https://localhost:8443}
       TAREFA_PERIODICA_ATIVA: ${TAREFA_PERIODICA_ATIVA:-false}
       AUTH_MODO_DEV: ${AUTH_MODO_DEV:-false}
+    volumes:
+      - mqttcerts:/etc/mqtt:ro
 
   web:
     build: ./frontend/web_client
@@ -407,6 +456,7 @@ volumes:
   pgdata:
   pgdata_replica:
   mosquittodata:
+  mqttcerts:
   etcd1_data:
   etcd2_data:
   etcd3_data:

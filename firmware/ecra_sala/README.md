@@ -42,12 +42,23 @@ Um buzzer ativo opcional liga a um GPIO livre (por exemplo 27) e ao GND; define 
 |---|---|
 | `WIFI_SSID`, `WIFI_PASSWORD` | Rede Wi-Fi (2,4 GHz) onde está o computador com o Docker |
 | `MQTT_HOST` | IP desse computador na rede local (no Mac: `ipconfig getifaddr en0`) |
-| `MQTT_PORT` | `11883` (porta publicada pelo Docker Compose) |
-| `MQTT_USER`, `MQTT_PASSWORD` | Vazios enquanto o broker aceitar ligações anónimas; preencher quando o broker tiver autenticação |
-| `MQTT_TLS`, `MQTT_CA_CERT` | `1` e o certificado da CA (PEM) se o broker usar TLS |
+| `MQTT_PORT` | `11883` (porta TLS publicada pelo Docker Compose) |
+| `MQTT_USER`, `MQTT_PASSWORD` | `ecra-sala-1` e o valor de `MQTT_SCREEN_PASSWORD` no `.env` |
+| `MQTT_TLS`, `MQTT_CA_CERT` | `1` e o conteúdo PEM de `.certs/mqtt/ca.crt` |
 | `SALA_ID` | Número da sala (1 a 4 nas salas de teste) |
 
-No `.env` do projeto, para o ESP32 e o telemóvel chegarem ao servidor: `MQTT_ATIVO=true`, `CHECKIN_SEGREDO` preenchido, `BIND_IP=0.0.0.0` e `CHECKIN_URL_BASE=https://<IP do computador>:8443`. Depois, `docker compose up -d`.
+No `.env` do projeto, define as três palavras-passe MQTT; gera cada uma com `openssl rand -hex 32`. Para o ESP32 e o telemóvel chegarem ao servidor, mantém também `MQTT_ATIVO=true`, `CHECKIN_SEGREDO` preenchido, `BIND_IP=0.0.0.0` e `CHECKIN_URL_BASE=https://<IP do computador>:8443`.
+
+Antes de iniciar o Compose pela primeira vez:
+
+1. Gera o certificado do broker para o IP atual do computador:
+   `sh mosquitto/generate_tls_certs.sh <IP_DO_COMPUTADOR>`;
+2. Cria o ficheiro de palavras-passe no volume Docker:
+   `docker compose --profile mqtt-setup run --rm mosquitto-passwords`;
+3. Copia a CA para `MQTT_CA_CERT` em `include/config_ecra.h` e define o utilizador/palavra-passe acima;
+4. Inicia os serviços com `docker compose up -d --build`.
+
+Os ficheiros de certificados ficam em `.certs/mqtt/` (ignorado pelo Git). O broker aceita apenas TLS na porta 11883 do anfitrião. O certificado valida o IP do computador e o nome interno `mosquitto`.
 
 ## Compilar e carregar
 
@@ -69,6 +80,7 @@ Se a placa não aparecer na USB no macOS, usar um cabo de dados (não só de car
 ## Comportamento
 
 - Sem Wi-Fi ou sem broker, o ecrã diz o que falta e o firmware tenta de novo sozinho (Wi-Fi a cada 15 s, broker com espera crescente até 30 s);
+- Com TLS ativo, aguarda a sincronização NTP antes de ligar, para validar a validade do certificado;
 - O QR só é mostrado enquanto é válido: com o relógio acertado por NTP compara com `expira_em`; sem NTP, esconde-o 4 minutos depois da última mensagem;
 - O QR é gerado com correção de erros baixa e a maior escala que cabe no ecrã (4 px por módulo no `cyd`, 2 px no `tdisplay` para um endereço com IP);
 - Acentos recebidos do servidor são convertidos para letras simples, porque as fontes do ecrã só têm ASCII.

@@ -39,6 +39,8 @@ static uint32_t proximaTentativaWifi = 0;
 static uint32_t proximaTentativaMqtt = 0;
 static uint32_t esperaMqttMs = 2000;
 static uint32_t ledAteMs = 0;
+static bool mqttConfigurado = true;
+static bool avisoRelogioNaoSincronizado = false;
 
 static const uint32_t DURACAO_EVENTO_MS = 6000;
 static const uint32_t IDADE_MAXIMA_SEM_RELOGIO_MS = 240000;
@@ -124,10 +126,20 @@ static void tratarWifi() {
 }
 
 static void tratarMqtt() {
+  if (!mqttConfigurado) return;
+#if MQTT_TLS
+  if (!relogioAcertado()) {
+    if (!avisoRelogioNaoSincronizado) {
+      Serial.println("A aguardar sincronizacao NTP antes de validar TLS MQTT.");
+      avisoRelogioNaoSincronizado = true;
+    }
+    return;
+  }
+#endif
   if (WiFi.status() != WL_CONNECTED || mqtt.connected()) return;
   if ((int32_t)(millis() - proximaTentativaMqtt) < 0) return;
   Serial.printf("A ligar ao broker %s:%d...\n", MQTT_HOST, MQTT_PORT);
-  bool ligado = strlen(MQTT_USER) > 0 ? mqtt.connect(idCliente, MQTT_USER, MQTT_PASSWORD) : mqtt.connect(idCliente);
+  bool ligado = mqtt.connect(idCliente, MQTT_USER, MQTT_PASSWORD);
   if (ligado) {
     mqtt.subscribe(topicoEcra, 1);
     mqtt.subscribe(topicoEvento, 1);
@@ -136,6 +148,12 @@ static void tratarMqtt() {
     Serial.println("Ligado ao broker");
   } else {
     Serial.printf("Falha no broker (estado %d)\n", mqtt.state());
+#if MQTT_TLS
+    char erroTls[128] = {};
+    int codigoTls = clienteRede.lastError(erroTls, sizeof(erroTls));
+    Serial.printf("Falha TLS (%d): %s; epoch=%lld\n", codigoTls, erroTls,
+                  static_cast<long long>(time(nullptr)));
+#endif
     esperaMqttMs = esperaMqttMs < 30000 ? esperaMqttMs * 2 : 30000;
   }
   proximaTentativaMqtt = millis() + esperaMqttMs;
@@ -195,9 +213,14 @@ void setup() {
   if (strlen(MQTT_CA_CERT) > 0) {
     clienteRede.setCACert(MQTT_CA_CERT);
   } else {
-    clienteRede.setInsecure();
+    mqttConfigurado = false;
+    Serial.println("Configuracao MQTT invalida: falta o certificado CA.");
   }
 #endif
+  if (strlen(MQTT_USER) == 0 || strlen(MQTT_PASSWORD) == 0) {
+    mqttConfigurado = false;
+    Serial.println("Configuracao MQTT invalida: faltam as credenciais.");
+  }
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setBufferSize(2048);
   mqtt.setKeepAlive(30);
