@@ -15,8 +15,7 @@ services:
       interval: "5s"
       timeout: "3s"
       retries: 10
-    ports:
-      - "127.0.0.1:15432:5432"
+
 
   postgres-replication-role:
     image: postgres:18
@@ -72,6 +71,129 @@ services:
       - ./database/postgres/enable_synchronous_replication.sh:/usr/local/bin/enable_synchronous_replication.sh:ro
     entrypoint: ["/bin/sh", "/usr/local/bin/enable_synchronous_replication.sh"]
 
+  etcd1:
+    image: quay.io/coreos/etcd:v3.7.0
+    restart: unless-stopped
+    volumes:
+      - etcd1_data:/etcd-data
+    command:
+      - /usr/local/bin/etcd
+      - --name=etcd1
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd1:2379
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://etcd1:2380
+      - --initial-cluster=etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      - --initial-cluster-state=new
+      - --initial-cluster-token=studyspot-etcd
+
+  etcd2:
+    image: quay.io/coreos/etcd:v3.7.0
+    restart: unless-stopped
+    volumes:
+      - etcd2_data:/etcd-data
+    command:
+      - /usr/local/bin/etcd
+      - --name=etcd2
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd2:2379
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://etcd2:2380
+      - --initial-cluster=etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      - --initial-cluster-state=new
+      - --initial-cluster-token=studyspot-etcd
+
+  etcd3:
+    image: quay.io/coreos/etcd:v3.7.0
+    restart: unless-stopped
+    volumes:
+      - etcd3_data:/etcd-data
+    command:
+      - /usr/local/bin/etcd
+      - --name=etcd3
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd3:2379
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://etcd3:2380
+      - --initial-cluster=etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      - --initial-cluster-state=new
+      - --initial-cluster-token=studyspot-etcd
+
+  patroni1:
+    build:
+      context: .
+      dockerfile: database/patroni/Dockerfile
+    restart: unless-stopped
+    volumes:
+      - ./database/patroni/patroni.yml:/etc/patroni.yml:ro
+      - patroni1_data:/var/lib/postgresql
+    environment:
+      PATRONI_NAME: patroni1
+      PATRONI_SCOPE: studyspot
+      PATRONI_ETCD3_HOSTS: "'etcd1:2379','etcd2:2379','etcd3:2379'"
+      PATRONI_RESTAPI_LISTEN: 0.0.0.0:8008
+      PATRONI_RESTAPI_CONNECT_ADDRESS: patroni1:8008
+      PATRONI_POSTGRESQL_LISTEN: 0.0.0.0:5432
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: patroni1:5432
+      PATRONI_POSTGRESQL_DATA_DIR: /var/lib/postgresql/18/docker
+      PATRONI_SUPERUSER_USERNAME: ${POSTGRES_USER}
+      PATRONI_SUPERUSER_PASSWORD: ${POSTGRES_PASSWORD}
+      PATRONI_REPLICATION_USERNAME: studyspot_replicator
+      PATRONI_REPLICATION_PASSWORD: ${POSTGRES_REPLICATION_PASSWORD:?Definir POSTGRES_REPLICATION_PASSWORD no ficheiro .env}
+    depends_on:
+      etcd1:
+        condition: service_started
+      etcd2:
+        condition: service_started
+      etcd3:
+        condition: service_started
+
+  patroni2:
+    build:
+      context: .
+      dockerfile: database/patroni/Dockerfile
+    restart: unless-stopped
+    volumes:
+      - ./database/patroni/patroni.yml:/etc/patroni.yml:ro
+      - patroni2_data:/var/lib/postgresql
+    environment:
+      PATRONI_NAME: patroni2
+      PATRONI_SCOPE: studyspot
+      PATRONI_ETCD3_HOSTS: "'etcd1:2379','etcd2:2379','etcd3:2379'"
+      PATRONI_RESTAPI_LISTEN: 0.0.0.0:8008
+      PATRONI_RESTAPI_CONNECT_ADDRESS: patroni2:8008
+      PATRONI_POSTGRESQL_LISTEN: 0.0.0.0:5432
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: patroni2:5432
+      PATRONI_POSTGRESQL_DATA_DIR: /var/lib/postgresql/18/docker
+      PATRONI_SUPERUSER_USERNAME: ${POSTGRES_USER}
+      PATRONI_SUPERUSER_PASSWORD: ${POSTGRES_PASSWORD}
+      PATRONI_REPLICATION_USERNAME: studyspot_replicator
+      PATRONI_REPLICATION_PASSWORD: ${POSTGRES_REPLICATION_PASSWORD:?Definir POSTGRES_REPLICATION_PASSWORD no ficheiro .env}
+    depends_on:
+      etcd1:
+        condition: service_started
+      etcd2:
+        condition: service_started
+      etcd3:
+        condition: service_started
+
+  haproxy:
+    image: haproxy:3.2-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:15432:5000"
+      - "127.0.0.1:7000:7000"
+    volumes:
+      - ./database/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+      patroni1:
+        condition: service_started
+      patroni2:
+        condition: service_started
+
   redis:
     image: redis:7
     restart: unless-stopped
@@ -83,18 +205,36 @@ services:
     ports:
       - "127.0.0.1:16379:6379"
 
-  auth1:
+  auth-migrate:
     build: ./backend/auth_service
-    restart: unless-stopped
+    restart: "no"
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
       TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY}
+      PYTHONPATH: /app
     depends_on:
       postgres:
         condition: service_healthy
+    volumes:
+      - ./database:/migr/database:ro
+      - ./alembic.ini:/migr/alembic.ini:ro
+    command: ["alembic", "-c", "/migr/alembic.ini", "upgrade", "head"]
+
+  auth1:
+    build: ./backend/auth_service
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@haproxy:5000/${POSTGRES_DB}
+      REDIS_URL: redis://redis:6379/0
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY}
+    depends_on:
+      haproxy:
+        condition: service_started
       redis:
         condition: service_healthy
+      auth-migrate:
+        condition: service_completed_successfully
     healthcheck:
       test:
         - CMD
@@ -109,14 +249,16 @@ services:
     build: ./backend/auth_service
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@haproxy:5000/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
       TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY}
     depends_on:
-      postgres:
-        condition: service_healthy
+      haproxy:
+        condition: service_started
       redis:
         condition: service_healthy
+      auth-migrate:
+        condition: service_completed_successfully
     healthcheck:
       test:
         - CMD
@@ -131,8 +273,8 @@ services:
     image: nginx:alpine
     restart: unless-stopped
     ports:
-       - "127.0.0.1:8080:80"
-       - "127.0.0.1:8443:443"
+       - "${BIND_IP:-127.0.0.1}:8080:80"
+       - "${BIND_IP:-127.0.0.1}:8443:443"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./.certs:/etc/nginx/certs:ro
@@ -160,14 +302,14 @@ services:
       timeout: "5s"
       retries: 10
     ports:
-      - "127.0.0.1:11883:1883"
+      - "${BIND_IP:-127.0.0.1}:11883:1883"
 
   booking1:
     build: ./backend/booking_service
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
+      haproxy:
+        condition: service_started
       redis:
         condition: service_healthy
     healthcheck:
@@ -180,12 +322,13 @@ services:
       timeout: "3s"
       retries: 3
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@haproxy:5000/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
       MQTT_ATIVO: ${MQTT_ATIVO:-false}
       MQTT_HOST: mosquitto
       MQTT_PORT: "1883"
       CHECKIN_SEGREDO: ${CHECKIN_SEGREDO:-}
+      CHECKIN_URL_BASE: ${CHECKIN_URL_BASE:-https://localhost:8443}
       TAREFA_PERIODICA_ATIVA: ${TAREFA_PERIODICA_ATIVA:-false}
       AUTH_MODO_DEV: ${AUTH_MODO_DEV:-false}
       SEMEAR_SALAS: "true"
@@ -194,8 +337,8 @@ services:
     build: ./backend/booking_service
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
+      haproxy:
+        condition: service_started
       redis:
         condition: service_healthy
     healthcheck:
@@ -208,12 +351,13 @@ services:
       timeout: "3s"
       retries: 3
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@haproxy:5000/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
       MQTT_ATIVO: ${MQTT_ATIVO:-false}
       MQTT_HOST: mosquitto
       MQTT_PORT: "1883"
       CHECKIN_SEGREDO: ${CHECKIN_SEGREDO:-}
+      CHECKIN_URL_BASE: ${CHECKIN_URL_BASE:-https://localhost:8443}
       TAREFA_PERIODICA_ATIVA: ${TAREFA_PERIODICA_ATIVA:-false}
       AUTH_MODO_DEV: ${AUTH_MODO_DEV:-false}
 
@@ -238,7 +382,33 @@ services:
       booking2:
         condition: service_healthy
 
+  web2:
+    build: ./frontend/web_client
+    restart: unless-stopped
+    environment:
+      WEB_SECRET_KEY: ${WEB_SECRET_KEY:?Definir WEB_SECRET_KEY no ficheiro .env}
+      SESSION_COOKIE_SECURE: "true"
+      SESSION_REDIS_URL: redis://redis:6379/1
+      AUTH_API_URL: http://nginx:8081/api/auth
+      BOOKING_API_URL: http://nginx:8081
+    depends_on:
+      redis:
+        condition: service_healthy
+      auth1:
+        condition: service_healthy
+      auth2:
+        condition: service_healthy
+      booking1:
+        condition: service_healthy
+      booking2:
+        condition: service_healthy
+
 volumes:
   pgdata:
   pgdata_replica:
   mosquittodata:
+  etcd1_data:
+  etcd2_data:
+  etcd3_data:
+  patroni1_data:
+  patroni2_data:

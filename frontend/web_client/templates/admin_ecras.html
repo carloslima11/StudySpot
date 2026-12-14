@@ -1,0 +1,31 @@
+{% extends "admin_base.html" %}
+{% block title %}Ecrãs das salas · StudySpot{% endblock %}
+
+{% block admin %}
+<section class="cabeca">
+  <p class="eyebrow">BACKOFFICE</p>
+  <h1 class="titulo">Ecrãs das salas</h1>
+  <p class="sub">O que cada ESP32 está a mostrar à porta. Os serviços de reservas publicam este estado por MQTT em <code>studyspot/salas/&lt;id&gt;/ecra</code> a cada 30 segundos.</p>
+</section>
+
+{% if ecras %}
+<div class="cartoes-salas">
+  {% for e in ecras %}
+  <article class="bloco sala-cartao">
+    <h2>{{ e.sala }}</h2>
+    <div class="sala-dados"><span>{{ e.capacidade }} lugares</span><span class="ecra-estado ecra-{{ e.estado }}">{{ e.estado_txt }}</span></div>
+    {% if e.reserva %}
+      <p class="nota">Agora: {{ e.reserva.inicio }}–{{ e.reserva.fim }}{% if e.reserva.check_in %} · check-in feito{% endif %}</p>
+    {% endif %}
+    {% if e.proxima %}
+      <p class="nota">A seguir: {{ e.proxima.inicio }}–{{ e.proxima.fim }}</p>
+    {% endif %}
+    <a class="btn-sec" href="{{ url_for('admin.ecra', sala_id=e.sala_id) }}" target="_blank" rel="noopener">Abrir ecrã</a>
+  </article>
+  {% endfor %}
+</div>
+<p class="nota">"Abrir ecrã" mostra a mesma informação que o ESP32 recebe. Serve para testar o check-in sem o dispositivo.</p>
+{% else %}
+<div class="vazio"><p>Sem salas ativas ou sem check-in configurado (<code>CHECKIN_SEGREDO</code>).</p></div>
+{% endif %}
+{% endblock %}

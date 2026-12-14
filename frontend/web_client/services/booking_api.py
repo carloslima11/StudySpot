@@ -88,11 +88,27 @@ class BookingAPI:
     def cancelar(self, reserva_id: int) -> Resposta:
         return self._pedido("DELETE", f"/api/reservas/{reserva_id}")
 
-    def qr(self, reserva_id: int) -> Resposta:
-        return self._pedido("GET", f"/api/reservas/{reserva_id}/qr")
+    def checkin(self, sala_id: int, token: str) -> Resposta:
+        return self._pedido("POST", "/api/reservas/checkin",
+                            json={"sala_id": sala_id, "token": token})
 
     def vivo(self, caminho: str) -> bool:
         try:
             return self._pedido("GET", caminho).ok
         except ServicoIndisponivel:
             return False
+
+    def todas_salas(self) -> list[dict]:
+        return self._lista("/api/salas/todas")
+
+    def criar_sala(self, dados: dict) -> Resposta:
+        return self._pedido("POST", "/api/salas", json=dados)
+
+    def alterar_sala(self, sala_id: int, dados: dict) -> Resposta:
+        return self._pedido("PUT", f"/api/salas/{sala_id}", json=dados)
+
+    def ocorrencias(self, dias: int) -> dict:
+        r = self._pedido("GET", "/api/reservas/ocorrencias", params={"dias": dias})
+        if not r.ok:
+            raise ErroAPI(r.detalhe)
+        return r.dados or {}

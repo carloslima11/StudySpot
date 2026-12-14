@@ -104,6 +104,18 @@ def test_checkin_fora_da_janela_nao_regista():
     assert repo.registar_checkin(r.id, 1, dt(10, 9), timedelta(minutes=15)).check_in_em == dt(10, 5)
 
 
+def test_reserva_atual_na_sala_respeita_utilizador_sala_e_janela():
+    repo = novo_repo()
+    reserva = inserir(repo, utilizador=7, ini=dt(10), fim=dt(11))
+    antecedencia = timedelta(minutes=15)
+
+    assert repo.reserva_atual_na_sala(7, 1, dt(9, 45), antecedencia).id == reserva.id
+    assert repo.reserva_atual_na_sala(7, 1, dt(9, 44), antecedencia) is None
+    assert repo.reserva_atual_na_sala(8, 1, dt(10), antecedencia) is None
+    assert repo.reserva_atual_na_sala(7, 2, dt(10), antecedencia) is None
+    assert repo.reserva_atual_na_sala(7, 1, dt(11), antecedencia) is None
+
+
 def test_cancelar_liberta_os_slots():
     repo = novo_repo()
     r = inserir(repo)

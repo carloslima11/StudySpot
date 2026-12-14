@@ -177,6 +177,17 @@ class RepositorioSQL:
         self.sessao.commit()
         return ids
 
+    def reserva_atual_na_sala(self, utilizador_id: int, sala_id: int, quando: datetime,
+                              antecedencia: timedelta) -> Optional[Reserva]:
+        consulta = (select(Reserva)
+                    .where(Reserva.utilizador_id == utilizador_id,
+                           Reserva.sala_id == sala_id,
+                           Reserva.estado == "confirmada",
+                           Reserva.inicio <= quando + antecedencia,
+                           Reserva.fim > quando)
+                    .order_by(Reserva.inicio))
+        return self.sessao.scalars(consulta).first()
+
     def registar_checkin(self, reserva_id: int, sala_id: int, quando: datetime,
                          antecedencia: timedelta) -> Optional[Reserva]:
         consulta = (select(Reserva)
