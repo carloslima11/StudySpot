@@ -24,11 +24,17 @@ def _iniciar_mqtt(settings):
     if not segredo:
         log.warning("MQTT_ATIVO=true mas CHECKIN_SEGREDO está vazio; check-in desligado.")
         return None
+    palavra_passe = settings.mqtt_password.get_secret_value()
+    if not settings.mqtt_username or not palavra_passe:
+        log.warning("MQTT_ATIVO=true mas as credenciais MQTT estão vazias; check-in desligado.")
+        return None
     from app.checkin_mqtt import SubscritorCheckin
     subscritor = SubscritorCheckin(
         settings.mqtt_host, settings.mqtt_port, settings.mqtt_topico_checkin,
         get_sessionmaker(), agora, segredo.encode(),
-        antecedencia=timedelta(minutes=settings.antecedencia_checkin_minutos))
+        antecedencia=timedelta(minutes=settings.antecedencia_checkin_minutos),
+        username=settings.mqtt_username, password=palavra_passe,
+        ca_file=settings.mqtt_ca_file)
     subscritor.iniciar()
     return subscritor
 

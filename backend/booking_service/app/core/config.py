@@ -21,7 +21,10 @@ class Settings(BaseSettings):
 
     mqtt_ativo: bool = False
     mqtt_host: str = "localhost"
-    mqtt_port: int = 11883
+    mqtt_port: int = 8883
+    mqtt_username: str = "booking"
+    mqtt_password: SecretStr = SecretStr("")
+    mqtt_ca_file: str = "/etc/mqtt/ca.crt"
     mqtt_topico_checkin: str = "$share/booking/studyspot/salas/+/checkin"
     checkin_segredo: Optional[SecretStr] = None
     qr_validade_segundos: int = 120

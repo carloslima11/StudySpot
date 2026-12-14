@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import ssl
 import sys
 import threading
 import time
@@ -18,6 +20,8 @@ def interpretar_argumentos(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--sala", type=int, required=True)
     p.add_argument("--host", default="localhost")
     p.add_argument("--port", type=int, default=11883)
+    p.add_argument("--username", default=os.getenv("MQTT_DEVICE_USER", "dispositivo"))
+    p.add_argument("--ca-file", default=os.getenv("MQTT_CA_FILE", ".certs/mqtt/ca.crt"))
     modo = p.add_mutually_exclusive_group()
     modo.add_argument("--token", help="publica só este token e termina")
     modo.add_argument("--camara", action="store_true", help="lê QR codes da câmara")
@@ -61,6 +65,10 @@ def executar(args: argparse.Namespace, leituras: Iterable[str],
              sinal: Callable[[dict], None] = sinalizar) -> None:
     import paho.mqtt.client as mqtt
 
+    password = os.getenv("MQTT_DEVICE_PASSWORD", "")
+    if not password:
+        raise ValueError("Define MQTT_DEVICE_PASSWORD no ambiente.")
+    contexto_tls = ssl.create_default_context(cafile=args.ca_file)
     resposta = threading.Event()
 
     def ao_receber(_c, _d, mensagem):
@@ -68,6 +76,8 @@ def executar(args: argparse.Namespace, leituras: Iterable[str],
         resposta.set()
 
     cliente = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+    cliente.username_pw_set(args.username, password)
+    cliente.tls_set_context(contexto_tls)
     cliente.on_message = ao_receber
     cliente.connect(args.host, args.port, keepalive=30)
     cliente.subscribe(topico_resultado(args.sala), qos=1)

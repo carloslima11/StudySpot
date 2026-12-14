@@ -5,10 +5,10 @@
 
 #define MQTT_HOST "192.168.1.50"
 #define MQTT_PORT 11883
-#define MQTT_USER ""
-#define MQTT_PASSWORD ""
+#define MQTT_USER "ecra-sala-1"
+#define MQTT_PASSWORD "definir-no-firmware-local"
 
-#define MQTT_TLS 0
+#define MQTT_TLS 1
 #define MQTT_CA_CERT ""
 
 #define SALA_ID 1
