@@ -63,8 +63,7 @@ As salas de estudo de uma universidade são um recurso escasso e muito procurado
 | 4 | Validar e atribuir reservas com um CSP | Implementado (motor próprio com FIFO e maximizar, 66 testes) |
 | 5 | Check-in IoT (MQTT) e libertação automática de reservas não utilizadas | Implementado (ecrã ESP32 com QR assinado, MQTT com TLS e ACL, libertação aos 15 minutos e realocação pelo CSP) |
 | 6 | Definir o modelo de faltas e demonstrá-lo com falhas provocadas | Implementado e demonstrado, incluindo a falha do líder do PostgreSQL |
-| 7 | Rastreabilidade das operações relevantes (auditoria) | Não implementado; fica como trabalho futuro |
-| 8 | Metodologia ágil, com controlo de versões e artefactos auditáveis | Cumprido (ramos por funcionalidade e pull requests revistos no GitHub) |
+| 7 | Metodologia ágil, com controlo de versões e artefactos auditáveis | Cumprido (ramos por funcionalidade e pull requests revistos no GitHub) |
 
 ## d) Processo
 
@@ -132,10 +131,8 @@ Por baixo, o Nginx distribui os pedidos pelas instâncias `web`/`web2`, `auth1`/
 - Com um dos dois nós do PostgreSQL parado, as escritas esperam pelo regresso da réplica síncrona;
 - A réplica não serve leituras; 
 - Sem token CSRF nos formulários; 
-- Sem auditoria encadeada por hash; 
-- Certificado HTTPS autoassinado; 
-- Problemas encontrados no teste com utilizadores por corrigir: falta impedir que o mesmo estudante tenha reservas sobrepostas em salas diferentes, ajustar o pedido aos blocos de 30 minutos e mostrar o motivo e as alternativas na lista de espera.
+- Certificado HTTPS autoassinado.
 
 ### Trabalho futuro
 
-Corrigir os três problemas do teste com utilizadores; introduzir redundância no Redis (Sentinel), no Nginx (IP virtual) e no broker MQTT; adicionar um terceiro nó ao cluster PostgreSQL para que a paragem de uma réplica não bloqueie as escritas; acrescentar um registo de auditoria das operações relevantes; notificar o estudante das decisões automáticas por email; e repetir o teste com estudantes, com os ecrãs instalados, medindo a ocupação efetiva numa época de exames.
+Introduzir redundância no Redis (Sentinel), no Nginx (IP virtual) e no broker MQTT; adicionar um terceiro nó ao cluster PostgreSQL para que a paragem de uma réplica não bloqueie as escritas; notificar o estudante das decisões automáticas por email; e repetir o teste com estudantes, com os ecrãs instalados, medindo a ocupação efetiva numa época de exames.

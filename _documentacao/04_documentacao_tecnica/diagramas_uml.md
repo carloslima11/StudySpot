@@ -96,8 +96,6 @@ classDiagram
     note for Reserva "UNIQUE (utilizador_id, chave_idempotencia)"
 ```
 
-A auditoria (`EventoAuditoria`) prevista na 1.ª entrega ainda não está implementada.
-
 ## 2. Sequência: login com 2FA
 
 O login tem dois passos. O primeiro valida a palavra-passe e devolve um desafio guardado no Redis; o segundo valida o código TOTP e cria a sessão.
