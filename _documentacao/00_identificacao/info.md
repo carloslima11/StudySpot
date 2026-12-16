@@ -30,13 +30,13 @@
 
 8. **Palavras-chave:** reserva de salas, sistemas distribuídos, tolerância a faltas, replicação síncrona, idempotência, locks distribuídos, segurança informática, autenticação de dois fatores, TOTP, Argon2, inteligência artificial, CSP, IoT, MQTT, Docker.
 
-9. **Tecnologias utilizadas:** Python 3.12, FastAPI, Flask, Flask-Session, Gunicorn, SQLAlchemy, Alembic, PostgreSQL 18 (primário e réplica síncrona), Redis 7, Nginx, Eclipse Mosquitto (MQTT), paho-mqtt, segno (QR Codes), argon2-cffi, PyOTP, cryptography (AES-GCM), pytest, Docker, Docker Compose, GitHub, ClickUp.
+9. **Tecnologias utilizadas:** Python 3.12, FastAPI, Flask, Flask-Session, Gunicorn, SQLAlchemy, Alembic, PostgreSQL 18 com Patroni (cluster síncrono de dois nós), etcd, HAProxy, Redis 7, Nginx, Eclipse Mosquitto (MQTT), paho-mqtt, segno (QR Codes), argon2-cffi, PyOTP, cryptography (AES-GCM), pytest, ESP32 (PlatformIO), Docker, Docker Compose, GitHub, ClickUp.
 
 10. **Entregas:**
 * 1.ª entrega (11/10/2026): análise e conceptualização;
 * 2.ª entrega (15/11/2026): protótipo distribuído funcional;
-* 3.ª entrega (20/12/2026): check-in IoT, realocação automática e versão final.
+* 3.ª entrega (20/12/2026): check-in IoT com ecrãs ESP32, realocação automática, failover automático do PostgreSQL e versão final.
 
 11. **Resumo curto:**
 
-O StudySpot é um sistema distribuído de reserva de salas de estudo universitárias, com autenticação de dois fatores (TOTP), validação automática de pedidos por Inteligência Artificial (Problema de Satisfação de Restrições) e check-in físico com QR Code e MQTT. Na 2.ª entrega, o protótipo corre em Docker Compose: duas instâncias do serviço de autenticação e duas do serviço de reservas atrás de um Nginx com HTTPS, Redis para sessões, tentativas de login e locks, e PostgreSQL com um primário e uma réplica síncrona. A combinação de locks no Redis, restrição UNIQUE na base de dados e chaves de idempotência impede reservas duplicadas, mesmo sob concorrência e falhas. A tolerância a faltas foi demonstrada parando instâncias e a réplica com o sistema em funcionamento. O check-in por QR Code e MQTT e a libertação automática de reservas sem check-in já têm código e testes, mas ficam desligados por omissão até à 3.ª entrega.
+O StudySpot é um sistema distribuído de reserva de salas de estudo universitárias, com autenticação de dois fatores (TOTP), validação automática de pedidos por Inteligência Artificial (Problema de Satisfação de Restrições) e check-in físico com QR Code e MQTT. Na versão final, o sistema corre em Docker Compose: duas instâncias do cliente web, do serviço de autenticação e do serviço de reservas atrás de um Nginx com HTTPS, Redis para sessões, tentativas de login e locks, e um cluster PostgreSQL gerido pelo Patroni, com dois nós em replicação síncrona e failover automático. A combinação de locks no Redis, restrição UNIQUE na base de dados e chaves de idempotência impede reservas duplicadas, mesmo sob concorrência e falhas. A tolerância a faltas foi demonstrada parando instâncias, a réplica e o líder da base de dados com o sistema em funcionamento. À porta de cada sala, um ESP32 com ecrã mostra um QR Code assinado; o check-in chega por MQTT com TLS, e as reservas sem check-in em 15 minutos são libertadas e atribuídas pelo CSP à lista de espera.

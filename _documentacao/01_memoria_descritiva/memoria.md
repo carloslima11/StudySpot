@@ -21,7 +21,7 @@
 * Pedro Rosa (Sistemas Distribuídos); 
 * Samuel Gomes (Inteligência Artificial).
 
-- **Estado do documento:** atualizado na 2.ª entrega (15 de novembro de 2026).
+- **Estado do documento:** atualizado na 3.ª entrega (20 de dezembro de 2026).
 
 ## b) Resumo
 
@@ -34,11 +34,11 @@ O problema abordado tem três vertentes:
 
 A estas vertentes junta-se a ocupação ineficiente: salas reservadas que ninguém utiliza.
 
-A solução é uma aplicação web em que os estudantes se autenticam com palavra-passe e um segundo fator (código TOTP gerado, por exemplo, no Authenticator) e submetem pedidos de reserva. Cada pedido é validado automaticamente por um motor de Inteligência Artificial, um Problema de Satisfação de Restrições (CSP), que verifica a capacidade da sala, o horário de funcionamento, a ausência de sobreposição e o limite diário de 4 horas por estudante. Quando não há vaga, o pedido entra numa lista de espera e o estudante recebe os motivos e alternativas. À porta de cada sala, um leitor (ESP32 ou simulado) lê o QR Code da reserva e envia o check-in por MQTT, as reservas sem check-in dentro do prazo são libertadas e a sala é atribuída à lista de espera.
+A solução é uma aplicação web em que os estudantes se autenticam com palavra-passe e um segundo fator (código TOTP gerado, por exemplo, no Authenticator) e submetem pedidos de reserva. Cada pedido é validado automaticamente por um motor de Inteligência Artificial, um Problema de Satisfação de Restrições (CSP), que verifica a capacidade da sala, o horário de funcionamento, a ausência de sobreposição e o limite diário de 4 horas por estudante. Quando não há vaga, o pedido entra numa lista de espera e o estudante recebe os motivos e alternativas. À porta de cada sala, um ESP32 com ecrã mostra um QR Code assinado que muda a cada 30 segundos; o estudante lê-o com o telemóvel para fazer check-in. As reservas sem check-in em 15 minutos são libertadas e o CSP atribui a sala à lista de espera.
 
-A arquitetura é distribuída e tolerante a faltas. Os serviços de autenticação e de reservas, desenvolvidos em Python com FastAPI, correm em duas instâncias sem estado cada, atrás de um Nginx que termina o HTTPS e balanceia os pedidos. Os dados persistem num PostgreSQL com um primário e uma réplica em replicação síncrona, e o Redis guarda as sessões, as tentativas de login e os locks distribuídos. A consistência das reservas combina um lock distribuído, uma restrição UNIQUE na base de dados e chaves de idempotência, de modo a impedir reservas duplicadas mesmo sob concorrência e perante falhas. Todos os componentes executam em containers Docker, geridos com Docker Compose.
+A arquitetura é distribuída e tolerante a faltas. O cliente web (Flask) e os serviços de autenticação e de reservas (FastAPI) correm em duas instâncias sem estado cada, atrás de um Nginx que termina o HTTPS e balanceia os pedidos. Os dados persistem num cluster PostgreSQL gerido pelo Patroni, com dois nós em replicação síncrona, eleição do líder por um etcd de três nós e failover automático; o HAProxy encaminha sempre para o líder. O Redis guarda as sessões, as tentativas de login e os locks distribuídos. A consistência das reservas combina um lock distribuído, uma restrição UNIQUE na base de dados e chaves de idempotência, de modo a impedir reservas duplicadas mesmo sob concorrência e perante falhas. Todos os componentes executam em containers Docker, geridos com Docker Compose.
 
-Na 1.ª entrega foram feitas a análise e a conceptualização. Na 2.ª entrega foi apresentado um protótipo funcional do sistema distribuído: login com 2FA, reservas validadas pelo CSP, lista de espera, concorrência, redundância das instâncias e replicação síncrona, com 165 testes automatizados e cenários de falha demonstrados ao vivo. A 3.ª entrega iremos ativar o check-in por QR Code e MQTT e a realocação automática, e fecha a avaliação experimental.
+Na 1.ª entrega foram feitas a análise e a conceptualização. Na 2.ª entrega foi apresentado um protótipo funcional do sistema distribuído: login com 2FA, reservas validadas pelo CSP, lista de espera, concorrência, redundância das instâncias e replicação síncrona, com 165 testes automatizados e cenários de falha demonstrados ao vivo. Na 3.ª entrega ficaram ativos o check-in físico com ecrãs ESP32 e MQTT seguro (TLS, utilizador por dispositivo e ACL), a libertação automática e a realocação pela lista de espera, e o failover automático do PostgreSQL com Patroni; a avaliação experimental incluiu medições do CSP, testes de concorrência e um teste com utilizadores reais.
 
 ## c) Contexto
 
@@ -55,16 +55,16 @@ As salas de estudo de uma universidade são um recurso escasso e muito procurado
 
 ### Objetivos
 
-| # | Objetivo | Estado na 2.ª entrega |
+| # | Objetivo | Estado na versão final |
 |---|---|---|
 | 1 | Autenticar com palavra-passe e segundo fator (TOTP) | Implementado |
-| 2 | Arquitetura distribuída com redundância nas camadas de serviços e de dados | Implementado (2× auth, 2× booking, réplica síncrona); Nginx, Redis e cliente web continuam únicos |
+| 2 | Arquitetura distribuída com redundância nas camadas de serviços e de dados | Implementado (2× cliente web, 2× auth, 2× booking, cluster Patroni de dois nós com failover automático e etcd de três nós); Redis, Nginx, HAProxy e Mosquitto continuam únicos |
 | 3 | Impedir reservas duplicadas, mesmo sob concorrência e falhas | Implementado (lock Redis + UNIQUE + idempotência) |
-| 4 | Validar e atribuir reservas com um CSP | Implementado (motor próprio, 66 testes) |
-| 5 | Check-in IoT (MQTT) e libertação automática de reservas não utilizadas | Código e testes prontos, desligado por omissão (3.ª entrega) |
-| 6 | Definir o modelo de faltas e demonstrá-lo com falhas provocadas | Implementado e demonstrado |
-| 7 | Rastreabilidade das operações relevantes (auditoria) | Por implementar (3.ª entrega) |
-| 8 | Metodologia ágil, com controlo de versões e artefactos auditáveis | Em curso |
+| 4 | Validar e atribuir reservas com um CSP | Implementado (motor próprio com FIFO e maximizar, 66 testes) |
+| 5 | Check-in IoT (MQTT) e libertação automática de reservas não utilizadas | Implementado (ecrã ESP32 com QR assinado, MQTT com TLS e ACL, libertação aos 15 minutos e realocação pelo CSP) |
+| 6 | Definir o modelo de faltas e demonstrá-lo com falhas provocadas | Implementado e demonstrado, incluindo a falha do líder do PostgreSQL |
+| 7 | Rastreabilidade das operações relevantes (auditoria) | Não implementado; fica como trabalho futuro |
+| 8 | Metodologia ágil, com controlo de versões e artefactos auditáveis | Cumprido (ramos por funcionalidade e pull requests revistos no GitHub) |
 
 ## d) Processo
 
@@ -92,9 +92,9 @@ Equipa de quatro elementos, com uma área principal cada: segurança informátic
 
 ### Descrição da solução desenvolvida
 
-Na 2.ª entrega, o StudySpot é um protótipo funcional executado com `docker compose up`. O estudante regista-se, configura o TOTP com um QR Code e inicia sessão em dois passos. Na página de reserva indica o número de pessoas, o dia e o horário, o motor CSP escolhe a sala mais pequena que serve, e a grelha de disponibilidade mostra a ocupação de todas as salas. Se não houver vaga, o pedido pode ficar em lista de espera até uma hora indicada. Em "As minhas reservas" o estudante vê o QR de check-in e pode cancelar.
+Na versão final, o StudySpot arranca com `docker compose up -d --build`. O estudante regista-se, configura o TOTP com um QR Code e inicia sessão em dois passos. Na página de reserva indica o número de pessoas, o dia e o horário, o motor CSP escolhe a sala mais pequena que serve, e a grelha de disponibilidade mostra a ocupação de todas as salas. Se não houver vaga, o pedido pode ficar em lista de espera até uma hora indicada. Em "As minhas reservas" o estudante pode cancelar; à porta da sala faz check-in lendo com o telemóvel o QR do ecrã ESP32. Sem check-in em 15 minutos, a reserva é libertada e a sala passa para a lista de espera.
 
-Por baixo, o Nginx distribui os pedidos pelas instâncias `auth1`/`auth2` e `booking1`/`booking2` e deteta instâncias em falha. As sessões, as tentativas de login e os locks estão no Redis. Cada escrita só é confirmada depois de gravada no primário e na réplica do PostgreSQL. As capturas do protótipo estão em `02_imagens/img_09.png` a `img_14.png` e a arquitetura em `img_06.png`.
+Por baixo, o Nginx distribui os pedidos pelas instâncias `web`/`web2`, `auth1`/`auth2` e `booking1`/`booking2` e deteta instâncias em falha. As sessões, as tentativas de login e os locks estão no Redis. Cada escrita só é confirmada depois de gravada nos dois nós do cluster Patroni, e se o líder falhar a réplica é promovida automaticamente. As capturas do protótipo estão em `02_imagens/img_09.png` a `img_14.png` e a arquitetura em `img_06.png`.
 
 ### Funcionalidades principais
 
@@ -104,15 +104,16 @@ Por baixo, o Nginx distribui os pedidos pelas instâncias `auth1`/`auth2` e `boo
 - Consulta e cancelamento das próprias reservas, QR Code de check-in e perfil com o resumo das reservas;
 - Página de estado com os health checks dos serviços;
 - Tolerância a faltas demonstrada com falhas provocadas;
-- Check-in por QR Code e MQTT e libertação automática de reservas sem check-in (código pronto, desligado por omissão).
+- Check-in à porta pelo QR do ecrã ESP32, com MQTT seguro, e libertação automática de reservas sem check-in com realocação à lista de espera;
+- Página de administração com o estado dos ecrãs de cada sala.
 
 ### Contributos relevantes
 
 - Modelo de faltas com garantias e não-garantias explícitas, validado com falhas provocadas;
 - Consistência das reservas assente na base de dados (restrição única por slot), com o lock distribuído como otimização e a idempotência para reenvios;
-- Replicação síncrona que privilegia a durabilidade: uma reserva confirmada nunca existe só no primário;
+- Replicação síncrona que privilegia a durabilidade, com failover automático pelo Patroni e etcd: uma reserva confirmada nunca existe só no líder;
 - Motor CSP próprio, explicável, com duas estratégias (FIFO e maximizar) e análise de desempenho;
-- 165 testes automatizados (135 reservas, 27 autenticação, 3 cliente web).
+- 181 testes automatizados (147 reservas, 27 autenticação, 7 cliente web), medições de desempenho do CSP e um teste com utilizadores reais.
 
 ## f) Reflexão
 
@@ -127,14 +128,14 @@ Por baixo, o Nginx distribui os pedidos pelas instâncias `auth1`/`auth2` e `boo
 
 ### Limitações
 
-- Instâncias únicas de Nginx, Redis, cliente web e broker MQTT;
-- Promoção manual do primário do PostgreSQL; 
+- Instâncias únicas de Nginx, Redis, HAProxy e broker MQTT;
+- Com um dos dois nós do PostgreSQL parado, as escritas esperam pelo regresso da réplica síncrona;
 - A réplica não serve leituras; 
 - Sem token CSRF nos formulários; 
 - Sem auditoria encadeada por hash; 
 - Certificado HTTPS autoassinado; 
-- Dispositivos IoT simulados.
+- Problemas encontrados no teste com utilizadores por corrigir: falta impedir que o mesmo estudante tenha reservas sobrepostas em salas diferentes, ajustar o pedido aos blocos de 30 minutos e mostrar o motivo e as alternativas na lista de espera.
 
 ### Trabalho futuro
 
-Na 3.ª entrega: ativar o check-in por QR Code e MQTT e a realocação automática da lista de espera, introduzir redundância no Redis, automatizar ou documentar a promoção do PostgreSQL, adicionar uma segunda réplica para que a paragem de uma réplica não bloqueie as escritas, medir os tempos de recuperação de cada cenário, acrescentar a auditoria e finalizar a documentação.
+Corrigir os três problemas do teste com utilizadores; introduzir redundância no Redis (Sentinel), no Nginx (IP virtual) e no broker MQTT; adicionar um terceiro nó ao cluster PostgreSQL para que a paragem de uma réplica não bloqueie as escritas; acrescentar um registo de auditoria das operações relevantes; notificar o estudante das decisões automáticas por email; e repetir o teste com estudantes, com os ecrãs instalados, medindo a ocupação efetiva numa época de exames.

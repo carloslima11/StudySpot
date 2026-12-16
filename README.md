@@ -8,10 +8,10 @@ Sistema distribuído de reserva de salas de estudo com autenticação de dois fa
 
 - Login em dois passos com palavra-passe (Argon2) e código TOTP;
 - Reservas validadas por um motor CSP próprio (capacidade, horário, sobreposição e limite de 4 h por dia), com lista de espera e alternativas;
-- Duas instâncias do serviço de autenticação e duas do serviço de reservas atrás de um Nginx com HTTPS;
-- Redis para sessões, tentativas de login e locks; PostgreSQL com primário e réplica síncrona;
+- Duas instâncias do cliente web, do serviço de autenticação e do serviço de reservas, atrás de um Nginx com HTTPS;
+- Redis para sessões, tentativas de login e locks; cluster PostgreSQL com Patroni (dois nós síncronos, etcd de três nós, HAProxy) e failover automático;
 - Sem reservas duplicadas: lock no Redis + `UNIQUE (sala_id, slot_inicio)` + chave de idempotência;
-- Check-in por QR Code e MQTT (desligado por omissão até à 3.ª entrega).
+- Check-in à porta com um ecrã ESP32 que mostra um QR assinado, MQTT com TLS e ACL, libertação automática de reservas sem check-in e realocação à lista de espera.
 
 ## Arranque rápido
 
