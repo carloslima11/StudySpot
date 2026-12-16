@@ -361,7 +361,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@haproxy:5000/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
-      MQTT_ATIVO: ${MQTT_ATIVO:-false}
+      MQTT_ATIVO: ${MQTT_ATIVO:-true}
       MQTT_HOST: mosquitto
       MQTT_PORT: "8883"
       MQTT_USERNAME: ${MQTT_BOOKING_USER:-booking}
@@ -369,7 +369,7 @@ services:
       MQTT_CA_FILE: /etc/mqtt/ca.crt
       CHECKIN_SEGREDO: ${CHECKIN_SEGREDO:-}
       CHECKIN_URL_BASE: ${CHECKIN_URL_BASE:-https://localhost:8443}
-      TAREFA_PERIODICA_ATIVA: ${TAREFA_PERIODICA_ATIVA:-false}
+      TAREFA_PERIODICA_ATIVA: ${TAREFA_PERIODICA_ATIVA:-true}
       AUTH_MODO_DEV: ${AUTH_MODO_DEV:-false}
       SEMEAR_SALAS: "true"
     volumes:
@@ -397,7 +397,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@haproxy:5000/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
-      MQTT_ATIVO: ${MQTT_ATIVO:-false}
+      MQTT_ATIVO: ${MQTT_ATIVO:-true}
       MQTT_HOST: mosquitto
       MQTT_PORT: "8883"
       MQTT_USERNAME: ${MQTT_BOOKING_USER:-booking}
@@ -405,7 +405,7 @@ services:
       MQTT_CA_FILE: /etc/mqtt/ca.crt
       CHECKIN_SEGREDO: ${CHECKIN_SEGREDO:-}
       CHECKIN_URL_BASE: ${CHECKIN_URL_BASE:-https://localhost:8443}
-      TAREFA_PERIODICA_ATIVA: ${TAREFA_PERIODICA_ATIVA:-false}
+      TAREFA_PERIODICA_ATIVA: ${TAREFA_PERIODICA_ATIVA:-true}
       AUTH_MODO_DEV: ${AUTH_MODO_DEV:-false}
     volumes:
       - mqttcerts:/etc/mqtt:ro
