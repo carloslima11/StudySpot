@@ -25,15 +25,17 @@ StudySpot/
 ├── frontend/
 │   └── web_client/          Cliente web (Flask): páginas, rotas e chamadas às APIs
 ├── database/
-│   ├── migrations/          Migrações Alembic das tabelas de autenticação
-│   ├── postgres/            Scripts e pg_hba.conf da replicação
-│   └── schema.sql           Esquema de referência da 1.ª entrega (não usado no arranque)
+│   ├── migrations/          Migrações Alembic e espera pela base de dados
+│   │   └── wait_for_database.py
+│   ├── patroni/             Configuração do cluster PostgreSQL gerido por Patroni
+│   └── haproxy/             Encaminhamento para o líder Patroni
 ├── nginx/nginx.conf         Proxy reverso, TLS e balanceamento
 ├── mosquitto/               Configuração do broker MQTT
+├── firmware/ecra_sala/      Firmware PlatformIO para o ecrã ESP32
 ├── docker-compose.yml       Todos os serviços
 ├── alembic.ini              Configuração das migrações
 ├── .env.example             Modelo das variáveis de ambiente
-└── _documentacao/           Documentação, conforme o briefing
+└── _documentacao/           Documentação do projeto
     ├── 00_identificacao/        Identificação do projeto
     ├── 01_memoria_descritiva/   Memória descritiva
     ├── 02_imagens/              Diagramas e capturas do protótipo

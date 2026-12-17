@@ -51,5 +51,6 @@ O sistema guarda apenas o necessário: nome, email, perfil e histórico de reser
 ## 6. Por implementar
 
 - Token CSRF nos formulários do cliente web;
+- Auditoria das operações relevantes, só de acrescento e encadeada por hash;
 - Códigos de recuperação;
 - TLS entre o Nginx e os serviços, se o sistema sair do ambiente local.

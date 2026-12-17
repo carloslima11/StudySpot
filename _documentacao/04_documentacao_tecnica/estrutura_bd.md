@@ -13,7 +13,7 @@ Atualizado na 2.ª entrega. O modelo descrito aqui é o que o código cria e usa
 
 Cada serviço gere as suas próprias tabelas na mesma base de dados. Por isso, `reservas.utilizador_id` e `lista_espera.utilizador_id` são referências lógicas ao utilizador, sem chave estrangeira entre serviços.
 
-O ficheiro `database/schema.sql` é um *dump* do esquema de referência desenhado na 1.ª entrega (inclui `credenciais_presenca`). Não é usado pelo arranque dos serviços e tem diferenças de nomes face aos modelos do código, por isso não deve ser carregado na base de dados da aplicação; serve como referência para as tabelas ainda por implementar.
+O ficheiro `database/schema.sql` é um *dump* do esquema de referência desenhado na 1.ª entrega (inclui `credenciais_presenca` e `eventos_auditoria`). Não é usado pelo arranque dos serviços e tem diferenças de nomes face aos modelos do código, por isso não deve ser carregado na base de dados da aplicação; serve como referência para as tabelas ainda por implementar.
 
 ## Diagrama entidade-relação
 
@@ -124,4 +124,5 @@ Todas as tabelas são replicadas para `postgres-replica` por *streaming replicat
 
 | Tabela | Finalidade | Entrega |
 |---|---|---|
+| `eventos_auditoria` | Registo só de acrescento, com encadeamento por hash | 3.ª |
 | `credenciais_presenca` | Credenciais RFID guardadas como HMAC | Só se for usado RFID além do QR Code |

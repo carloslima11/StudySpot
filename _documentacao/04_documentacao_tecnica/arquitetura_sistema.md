@@ -95,7 +95,7 @@ O Compose lê as variáveis do ficheiro `.env` na raiz do repositório (ignorado
 | `POSTGRES_REPLICATION_PASSWORD` | Palavra-passe da role de replicação (64 caracteres hexadecimais) |
 | `TOTP_ENCRYPTION_KEY` | Chave AES-GCM dos segredos TOTP (64 caracteres hexadecimais) |
 | `WEB_SECRET_KEY` | Chave das sessões do cliente web |
-| `MQTT_ATIVO`, `TAREFA_PERIODICA_ATIVA`, `CHECKIN_SEGREDO` | Check-in e libertação (`true` por omissão) |
+| `MQTT_ATIVO`, `TAREFA_PERIODICA_ATIVA`, `CHECKIN_SEGREDO` | Check-in e libertação (3.ª entrega; `false` por omissão) |
 
 O certificado HTTPS fica em `.certs/studyspot.pem` e `.certs/studyspot-key.pem` (também ignorados pelo Git). Os passos para gerar estes ficheiros estão em `guia_execucao.md`.
 

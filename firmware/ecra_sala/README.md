@@ -47,7 +47,7 @@ Um buzzer ativo opcional liga a um GPIO livre (por exemplo 27) e ao GND; define 
 | `MQTT_TLS`, `MQTT_CA_CERT` | `1` e o conteúdo PEM de `.certs/mqtt/ca.crt` |
 | `SALA_ID` | Número da sala (1 a 4 nas salas de teste) |
 
-No `.env` do projeto, define as três palavras-passe MQTT; gera cada uma com `openssl rand -hex 32`. Para o ESP32 e o telemóvel chegarem ao servidor, mantém também `MQTT_ATIVO=true`, `CHECKIN_SEGREDO` preenchido, `BIND_IP=0.0.0.0` e `CHECKIN_URL_BASE=https://<IP do computador>:8443`.
+No `.env` do projeto, define as três palavras-passe MQTT; gera cada uma com `openssl rand -hex 32` apenas na configuração inicial. Para o ESP32 e o telemóvel chegarem ao servidor, mantém também `MQTT_ATIVO=true`, `CHECKIN_SEGREDO` preenchido, `BIND_IP=0.0.0.0` numa rede confiável e `CHECKIN_URL_BASE=https://<IP do computador>:8443`.
 
 Antes de iniciar o Compose pela primeira vez:
 
@@ -59,6 +59,33 @@ Antes de iniciar o Compose pela primeira vez:
 4. Inicia os serviços com `docker compose up -d --build`.
 
 Os ficheiros de certificados ficam em `.certs/mqtt/` (ignorado pelo Git). O broker aceita apenas TLS na porta 11883 do anfitrião. O certificado valida o IP do computador e o nome interno `mosquitto`.
+
+### Sempre que mudares a rede
+
+O ESP32 e o telemóvel têm de conseguir comunicar com o computador pela mesma rede local. Usa Wi-Fi de 2,4 GHz; redes de convidados e alguns hotspots isolam os clientes. Não uses o mesmo telefone como hotspot e leitor do QR se esse hotspot não permitir acesso ao Mac.
+
+1. Obtém o IP atual do computador (macOS, Wi-Fi `en0`):
+   ```bash
+   ipconfig getifaddr en0
+   ```
+2. Em `include/config_ecra.h`, atualiza `WIFI_SSID`/`WIFI_PASSWORD` apenas se mudaram e atualiza `MQTT_HOST` para o IP atual. Não partilhes nem guardes as credenciais no Git.
+3. No `.env`, atualiza `CHECKIN_URL_BASE` para `https://<IP_ATUAL>:8443` e mantém `BIND_IP=0.0.0.0` apenas numa rede confiável.
+4. A partir da raiz do projeto, regenera os certificados e recria os serviços:
+   ```bash
+   IP_ATUAL="$(ipconfig getifaddr en0)"
+   sh mosquitto/generate_tls_certs.sh "$IP_ATUAL"
+   mkcert -cert-file .certs/studyspot.pem \
+     -key-file .certs/studyspot-key.pem "$IP_ATUAL" localhost 127.0.0.1
+   docker compose run --rm mosquitto-certificates
+   docker compose up -d --force-recreate mosquitto booking1 booking2 nginx
+   ```
+5. Se o Wi-Fi ou o IP mudou, fecha o monitor serial e volta a carregar o firmware; primeiro confirma a porta com `pio device list`:
+   ```bash
+   cd firmware/ecra_sala
+   ../../.venv/bin/pio run -e cyd_usbc -t upload --upload-port /dev/cu.usbserial-XXX
+   ```
+
+O script MQTT reutiliza a CA existente: ao mudar apenas o IP, não precisas de alterar a CA ou a palavra-passe MQTT no firmware. Se apenas reiniciares o computador e os endereços não mudarem, inicia Docker Desktop e executa `docker compose up -d`, sem voltar a provisionar as palavras-passe.
 
 ## Compilar e carregar
 

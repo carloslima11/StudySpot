@@ -1,76 +1,4 @@
 services:
-  postgres:
-    image: postgres:18
-    restart: unless-stopped
-    command: ["postgres", "-c", "hba_file=/etc/postgresql/pg_hba.conf"]
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
-    volumes:
-      - pgdata:/var/lib/postgresql
-      - ./database/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: "5s"
-      timeout: "3s"
-      retries: 10
-
-
-  postgres-replication-role:
-    image: postgres:18
-    restart: "no"
-    environment:
-      PGPASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_REPLICATION_PASSWORD: ${POSTGRES_REPLICATION_PASSWORD:?Definir POSTGRES_REPLICATION_PASSWORD no ficheiro .env}
-    depends_on:
-      postgres:
-        condition: service_healthy
-    volumes:
-      - ./database/postgres/ensure_replication_role.sh:/usr/local/bin/ensure_replication_role.sh:ro
-    entrypoint: ["/bin/sh", "/usr/local/bin/ensure_replication_role.sh"]
-
-  postgres-replica:
-    image: postgres:18
-    restart: unless-stopped
-    environment:
-      PGDATA: /var/lib/postgresql/18/docker
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_REPLICATION_PASSWORD: ${POSTGRES_REPLICATION_PASSWORD:?Definir POSTGRES_REPLICATION_PASSWORD no ficheiro .env}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      postgres-replication-role:
-        condition: service_completed_successfully
-    volumes:
-      - pgdata_replica:/var/lib/postgresql
-      - ./database/postgres/replica_entrypoint.sh:/usr/local/bin/replica_entrypoint.sh:ro
-    entrypoint: ["/bin/sh", "/usr/local/bin/replica_entrypoint.sh"]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: "5s"
-      timeout: "3s"
-      retries: 10
-
-  postgres-enable-sync:
-    image: postgres:18
-    restart: "no"
-    environment:
-      PGPASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_DB: ${POSTGRES_DB}
-    depends_on:
-      postgres:
-        condition: service_healthy
-      postgres-replica:
-        condition: service_healthy
-    volumes:
-      - ./database/postgres/enable_synchronous_replication.sh:/usr/local/bin/enable_synchronous_replication.sh:ro
-    entrypoint: ["/bin/sh", "/usr/local/bin/enable_synchronous_replication.sh"]
-
   etcd1:
     image: quay.io/coreos/etcd:v3.7.0
     restart: unless-stopped
@@ -209,17 +137,20 @@ services:
     build: ./backend/auth_service
     restart: "no"
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@haproxy:5000/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
       TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY}
       PYTHONPATH: /app
     depends_on:
-      postgres:
-        condition: service_healthy
+      haproxy:
+        condition: service_started
     volumes:
       - ./database:/migr/database:ro
       - ./alembic.ini:/migr/alembic.ini:ro
-    command: ["alembic", "-c", "/migr/alembic.ini", "upgrade", "head"]
+    command:
+      - sh
+      - -c
+      - python /migr/database/migrations/wait_for_database.py && alembic -c /migr/alembic.ini upgrade head
 
   auth1:
     build: ./backend/auth_service
@@ -453,8 +384,6 @@ services:
         condition: service_healthy
 
 volumes:
-  pgdata:
-  pgdata_replica:
   mosquittodata:
   mqttcerts:
   etcd1_data:

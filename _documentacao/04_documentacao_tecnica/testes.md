@@ -7,16 +7,22 @@ Há dois níveis de verificação:
 
 ## 1. Testes automatizados
 
-Como correr: ver `guia_execucao.md`, secção 7. Na 2.ª entrega a suite tem **165 testes**.
+Na revisão documental de 17/12/2026, as suites foram executadas separadamente e passaram: **181 testes** (147 reservas, 27 autenticação, 7 cliente web). Executar da raiz, com o ambiente virtual criado:
+
+```bash
+(cd backend/auth_service && PYTHONPATH=. ../../.venv/bin/pytest -q)
+(cd backend/booking_service && PYTHONPATH=. ../../.venv/bin/pytest -q)
+(cd frontend/web_client && PYTHONPATH=. ../../.venv/bin/pytest -q)
+```
 
 | Componente | Ficheiros principais | Testes |
 |---|---|---|
-| Reservas (`backend/booking_service/tests/`) | `test_csp.py` (66), `test_servico_reservas.py` (16), `test_bookings.py` (13), `test_repo_sql.py` (11), `test_checkin_mqtt.py` (8), `test_fluxo_sql.py` (6), `test_health.py` (4), `test_locks_redis.py` (4), `test_sessoes_auth.py` (4), `test_qr_checkin.py` (3) | 135 |
+| Reservas (`backend/booking_service/tests/`) | CSP, reservas, repositório, check-in QR/MQTT, tarefas, sessões, locks e health | 147 |
 | Autenticação (`backend/auth_service/tests/`) | `test_auth.py`, `test_auth_flow.py`, `test_routes_auth.py`, `test_health.py`, `test_models.py`, `test_schemas.py` | 27 |
-| Cliente web (`frontend/web_client/tests/`) | `test_auth_routes.py` | 3 |
-| **Total** | | **165** |
+| Cliente web (`frontend/web_client/tests/`) | `test_auth_routes.py`, `test_checkin_admin.py` | 7 |
+| **Total** | | **181** |
 
-Os 11 testes de check-in MQTT e QR Code cobrem código já escrito, cuja integração está desligada por omissão até à 3.ª entrega.
+Os testes são locais e não necessitam de Docker. Cobrem o código de check-in, QR/MQTT e libertação; a ativação em runtime depende das variáveis de configuração documentadas em `checkin_iot.md`.
 
 ## 2. Rastreabilidade entre requisitos e testes
 
@@ -25,7 +31,7 @@ Os 11 testes de check-in MQTT e QR Code cobrem código já escrito, cuja integra
 | Registo e login com TOTP | `test_registo_confirma_totp_e_login_emite_sessao`, `test_registo_e_confirmacao_totp_usam_auth_service` |
 | Regras da reserva (capacidade, horário, sobreposição, limite diário) | `test_csp.py` |
 | Sem duas reservas para o mesmo slot | `test_base_de_dados_recusa_slot_duplicado_mesmo_sem_o_servico`, `test_corrida_conflito_de_slot_e_decidido_de_novo_noutra_sala`, cenário D3 |
-| Idempotência | `test_idempotencia_reenvio_nao_duplica`, `test_chave_repetida_devolve_a_reserva_existente`, cenário D5 |
+| Idempotência | `test_idempotencia_reenvio_nao_duplica`, `test_chave_repetida_devolve_a_reserva_existente` |
 | Lista de espera e alternativas | `test_sala_ocupada_vai_para_espera_com_alternativas`, `test_pedido_impossivel_e_recusado_e_nao_entra_em_espera` |
 | Cancelar e sair da lista de espera | `test_cancelar_e_idempotente_e_so_pelo_dono`, `test_esperas_do_utilizador_e_sair` |
 | Logout revoga a sessão | `test_login_totp_guarda_token_central_e_logout_revoga` |
@@ -35,17 +41,21 @@ Os 11 testes de check-in MQTT e QR Code cobrem código já escrito, cuja integra
 | Falha segura sem Redis | `test_lock_indisponivel_falha_segura_sem_gravar`, `test_falha_redis_devolve_503` |
 | Expiração das sessões | `test_sessao_expirada_devolve_401`, `test_sessao_bearer_valida_e_renova_inatividade` |
 | Continuidade com uma instância em baixo | cenários D1 e D2 |
-| Escritas só confirmadas com a réplica | cenário D4 |
-| Libertação e realocação «3.ª entrega» | `test_liberta_fantasma_e_realoca_a_lista_de_espera`, `test_broker_em_baixo_nao_liberta_nada`, `test_tarefa_repetida_e_idempotente` |
+| Failover e replicação Patroni | cenário D4; validado pela equipa, sem tempos de recuperação registados |
+| Libertação e realocação | `test_liberta_fantasma_e_realoca_a_lista_de_espera`, `test_broker_em_baixo_nao_liberta_nada`, `test_tarefa_repetida_e_idempotente` |
 
-## 3. Cenários de falha (2.ª entrega)
+## 3. Cenários de falha
+
+O guião atual abrange os cenários D1–D7 (instâncias de auth e booking, concorrência, Patroni, etcd, Redis e MQTT). A equipa reporta que todos foram executados com sucesso; os tempos de recuperação não foram fornecidos. Os resultados da 2.ª entrega são históricos e não substituem os ensaios da topologia atual.
 
 | ID | Cenário | Comportamento esperado |
 |---|---|---|
 | D1 | Parar `auth1` e iniciar sessão | Login funciona através de `auth2` |
 | D2 | Parar `booking1` e criar reserva | Reserva criada através de `booking2` |
-| D3 | Dois pedidos simultâneos para a mesma sala e slot | Um confirmado (201), o outro em espera (202) |
-| D4 | Parar a réplica e criar reserva; voltar a iniciar a réplica | Erro após ~12 s; a reserva aparece depois de a réplica voltar, sem duplicados |
-| D5 | Repetir o mesmo formulário de reserva | Mesma reserva devolvida (200), sem duplicação |
+| D3 | Dois pedidos simultâneos para a mesma sala e slot | Sem reserva duplicada |
+| D4 | Parar o líder Patroni | Patroni promove um líder e HAProxy encaminha para ele; validado pela equipa |
+| D5 | Parar um membro etcd | Os dois membros restantes mantêm quorum; validado pela equipa |
+| D6 | Parar Redis | Operações dependentes falham de forma segura |
+| D7 | Parar o broker MQTT | A tarefa periódica não liberta reservas sem check-in |
 
-Os resultados e medições dos cenários (tempos de deteção e de recuperação) devem ser guardados em `06_dados_investigacao/`.
+Registar em `06_dados_investigacao/` os tempos de deteção e recuperação quando forem medidos; esses valores não foram fornecidos para esta versão documental.
