@@ -1,10 +1,10 @@
 # Diagramas UML — StudySpot
 
-Atualizado na 2.ª entrega para refletir o código implementado. As versões da 1.ª entrega estão em `02_imagens/img_02.png` a `img_05.png`; as figuras da 2.ª entrega estão em `img_06.png` (arquitetura), `img_07.png` (sequência da reserva) e `img_08.png` (modelo de dados).
+Estado documental: 17 de dezembro de 2026. As figuras PNG são registos históricos das entregas; os diagramas Mermaid abaixo descrevem os fluxos atuais e as pendências de integração.
 
 ## 1. Diagrama de classes
 
-Classes de domínio (modelos SQLAlchemy) e do motor CSP (`backend/booking_service/app/csp.py`). As classes marcadas como «3.ª entrega» já existem no código, mas a funcionalidade está desligada por omissão.
+Classes de domínio (modelos SQLAlchemy) e do motor CSP (`backend/booking_service/app/csp.py`). `CodigoRecuperacao` existe como tabela, mas não há endpoints de recuperação; não há modelo/tabela de auditoria no código atual.
 
 ```mermaid
 classDiagram
@@ -85,7 +85,7 @@ classDiagram
     Utilizador "1" ..> "0..*" Reserva : faz (referência lógica)
     Utilizador "1" ..> "0..*" ListaEspera : aguarda (referência lógica)
     Sala "1" --> "0..*" Reserva : recebe
-    Sala "1" --> "0..1" Dispositivo : tem à porta «3.ª entrega»
+    Sala "1" --> "0..1" Dispositivo : tem à porta
     Reserva "1" --> "1..*" ReservaSlot : ocupa
     Sala "1" --> "0..*" ReservaSlot : slots ocupados
     MotorCSP --> ConfigCSP
@@ -96,7 +96,7 @@ classDiagram
     note for Reserva "UNIQUE (utilizador_id, chave_idempotencia)"
 ```
 
-A auditoria (`EventoAuditoria`) prevista na 1.ª entrega ainda não está implementada.
+A auditoria prevista na 1.ª entrega não tem tabela nem serviço no código atual.
 
 ## 2. Sequência: login com 2FA
 
@@ -109,7 +109,7 @@ sequenceDiagram
     participant N as Nginx
     participant A as auth1 / auth2
     participant R as Redis
-    participant DB as PostgreSQL
+    participant DB as PostgreSQL via HAProxy/Patroni
 
     E->>W: Email e palavra-passe (passo 1)
     W->>N: POST /api/auth/login
@@ -149,31 +149,33 @@ sequenceDiagram
     participant N as Nginx
     participant B as booking1 / booking2
     participant R as Redis
-    participant DB as PostgreSQL primário
-    participant S as Réplica
+    participant H as HAProxy
+    participant P as Líder PostgreSQL (Patroni)
+    participant S as Standby síncrono (Patroni)
 
     E->>W: POST /reservar (pessoas, dia, início, fim, sala opcional)
     W->>N: POST /api/reservas (Bearer + Idempotency-Key)
     N->>B: Encaminha para uma instância disponível
     B->>R: Valida sessao:token e renova a inatividade
-    B->>DB: Já existe reserva com esta chave?
+    B->>H: Já existe reserva com esta chave?
     alt Chave repetida
         B-->>W: 200 duplicada (devolve a reserva existente)
     else Pedido novo
-        B->>DB: Lê salas e reservas ativas do dia
+        B->>H: Lê salas e reservas ativas do dia
         B->>B: Motor CSP escolhe sala e horário
         alt Existe solução
             B->>R: SET NX PX 5000 por (sala, slot), por ordem
-            B->>DB: INSERT reserva + slots
-            DB->>S: WAL
-            S-->>DB: Gravado
-            DB-->>B: COMMIT
+            B->>H: INSERT reserva + slots
+            H->>P: Encaminha para o líder
+            P->>S: WAL síncrono
+            S-->>P: Confirmação WAL
+            P-->>B: COMMIT
             B->>R: Liberta os locks
             B-->>W: 201 confirmada
         else Conflito UNIQUE (outro pedido gravou o slot)
             B->>B: Volta ao CSP (até 3 tentativas), depois lista de espera
         else Sem solução
-            B->>DB: Guarda em lista_espera (se só faltar vaga)
+            B->>H: Guarda em lista_espera (se só faltar vaga)
             B-->>W: 202 espera ou 422 recusada, com motivos e alternativas
         end
     end
@@ -182,37 +184,47 @@ sequenceDiagram
 
 Respostas possíveis: 201 confirmada, 200 duplicada, 202 espera, 422 recusada, 409 slot bloqueado por outro pedido em curso, 503 Redis indisponível.
 
-## 4. Sequência: check-in por QR Code «3.ª entrega»
+## 4. Sequência: check-in por QR Code/MQTT
 
-Código e testes prontos; ativado com `MQTT_ATIVO=true` e `CHECKIN_SEGREDO`.
+Ativado quando `MQTT_ATIVO=true`, `CHECKIN_SEGREDO` e credenciais MQTT estão definidos. O ESP32 apresenta o QR do tópico de ecrã, que abre a página web; o dispositivo simulado usa o fluxo MQTT.
 
 ```mermaid
 sequenceDiagram
     actor E as Estudante
+    participant ESP as ESP32
+    participant M as Broker MQTT
     participant W as Cliente web
     participant B as Serviço de reservas
-    participant D as Leitor da porta (dispositivo_qr.py)
-    participant M as Broker MQTT
-    participant DB as PostgreSQL
+    participant DB as PostgreSQL via HAProxy/Patroni
 
-    E->>W: "Mostrar QR" na reserva
-    W->>B: GET /api/reservas/{id}/qr
-    B-->>W: Token assinado HMAC-SHA256 (válido 2 min)
-    E->>D: Mostra o QR ao leitor
-    D->>M: Publica em studyspot/salas/<sala>/checkin (QoS 1)
-    M->>B: Entrega o evento ao subscritor
-    B->>B: Valida assinatura, sala e validade
-    B->>DB: Regista check_in_em (a partir de 15 min antes do início)
+    B->>M: Publica URL e token SR1 no tópico ecra (TLS, QoS 1, retido)
+    M-->>ESP: Entrega estado da sala
+    E->>ESP: Lê o QR apresentado
+    ESP-->>E: Abre /checkin/{sala_id}?t=...
+    E->>W: Inicia sessão, se necessário
+    W->>B: POST /api/reservas/checkin
+    B->>B: Valida assinatura, sala e expiração
+    B->>DB: Valida reserva do utilizador na janela permitida
+    DB-->>B: Regista check_in_em
+    B->>M: Publica confirmação e estado atualizado
+
+    opt Leitor simulado por MQTT
+        E->>W: Obtém QR de reserva SS1 (válido 2 min)
+        W->>M: O simulador publica o token em .../<sala>/checkin
+        M->>B: Entrega evento ao subscritor
+        B->>B: Valida assinatura, sala e validade
+        B->>DB: Regista check_in_em
+    end
 ```
 
-## 5. Sequência: libertação automática e realocação «3.ª entrega»
+## 5. Sequência: libertação automática e realocação
 
-Ativada com `TAREFA_PERIODICA_ATIVA=true`; corre a cada 60 s em cada instância de reservas.
+Ativada com `TAREFA_PERIODICA_ATIVA=true`; corre a cada 60 s em cada instância de reservas. O ciclo salta se o broker MQTT não estiver ligado.
 
 ```mermaid
 sequenceDiagram
     participant T as Tarefa periódica (booking)
-    participant DB as PostgreSQL
+    participant DB as PostgreSQL via HAProxy/Patroni
     participant C as MotorCSP
     participant R as Redis
 

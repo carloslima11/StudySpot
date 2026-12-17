@@ -18,6 +18,7 @@ O cliente web (`frontend/web_client/`) é uma aplicação Flask com páginas ger
 | `/verificar` | Entrar, passo 2: código de 6 dígitos do Google Authenticator | `02_imagens/img_10.png` |
 | `/reservar` | Nova reserva: formulário e grelha de disponibilidade do dia | `02_imagens/img_12.png` |
 | `/reservas` | As minhas reservas: próximas (com QR e cancelar), anteriores e lista de espera | `02_imagens/img_13.png` |
+| `/checkin/<sala_id>` | Confirma o check-in do QR do ecrã depois de iniciar sessão | — |
 | `/salas` | Salas de estudo: capacidade, horário e ocupação de hoje | `02_imagens/img_14.png` |
 | `/perfil` | Perfil: email, estado do 2FA, limite diário e resumo das reservas | `02_imagens/img_15.png` |
 | `/estado` | Estado: se os serviços respondem e se a base de dados e o Redis estão prontos | — |
@@ -47,7 +48,7 @@ O formulário recolhe o pedido e a grelha mostra todas as salas do dia em blocos
 
 ![As minhas reservas](../02_imagens/img_13.png)
 
-Mostra as horas já reservadas no dia face ao limite de 4 horas, as próximas reservas com os botões "Mostrar QR" e "Cancelar", e o histórico com o estado de cada reserva.
+Mostra as horas já reservadas no dia face ao limite de 4 horas, as próximas reservas com os botões "Mostrar QR" e "Cancelar", e o histórico com o estado de cada reserva. O QR da reserva é assinado e expira em 2 minutos; o QR do ecrã é renovado pelo serviço de reservas e abre `/checkin/<sala_id>`.
 
 ### Salas
 
@@ -62,11 +63,11 @@ Mostra as horas já reservadas no dia face ao limite de 4 horas, as próximas re
 | Situação | Comportamento da interface |
 |---|---|
 | Serviço indisponível (503) ou Redis em baixo | Página de indisponibilidade temporária, com indicação para tentar dentro de instantes |
-| Timeout ao reservar (ex.: réplica parada) | Aviso de que a reserva não foi confirmada; o estudante confirma em "As minhas reservas" antes de tentar outra vez |
+| Timeout ao reservar (ex.: falha de um nó PostgreSQL) | Aviso de que a reserva não foi confirmada; o estudante confirma em "As minhas reservas" antes de tentar outra vez |
 | Sessão expirada | Regresso à página de login |
 | Pedido recusado pelo CSP | Motivo (capacidade, horário, sobreposição ou limite diário) e alternativas |
 | Demasiadas tentativas de login | Indicação para tentar dentro de 15 minutos |
 
 ## Wireframes
 
-O ficheiro `Wireframes_StudySpot.pdf` contém quatro propostas: 1 · Caderno (implementada), 2 · Campus (painel com menu lateral), 3 · Planta (mapa do piso; exigiria a posição de cada sala na base de dados) e 4 · Passo a passo (telemóvel, uma pergunta por ecrã). Os elementos das outras propostas que podem ser reaproveitados na 3.ª entrega são o resumo do dia com o QR (Proposta 2) e a desativação antecipada de opções impossíveis (Proposta 4).
+O ficheiro `Wireframes_StudySpot.pdf` contém quatro propostas: 1 · Caderno (implementada), 2 · Campus (painel com menu lateral), 3 · Planta (mapa do piso; exigiria a posição de cada sala na base de dados) e 4 · Passo a passo (telemóvel, uma pergunta por ecrã). As propostas 2 e 4 permanecem referências para evoluções futuras.

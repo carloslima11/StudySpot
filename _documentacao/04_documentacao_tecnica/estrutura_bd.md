@@ -1,6 +1,6 @@
 # Estrutura da base de dados — StudySpot (PostgreSQL)
 
-Atualizado na 2.ª entrega. O modelo descrito aqui é o que o código cria e usa. Figura: `02_imagens/img_08.png`.
+Estado documental: 17 de dezembro de 2026. A figura `02_imagens/img_08.png` é histórica; as tabelas abaixo seguem os modelos e migrações atuais.
 
 ![Modelo entidade-relação](../02_imagens/img_08.png)
 
@@ -8,12 +8,10 @@ Atualizado na 2.ª entrega. O modelo descrito aqui é o que o código cria e usa
 
 | Tabelas | Serviço dono | Como são criadas |
 |---|---|---|
-| `utilizadores`, `segredos_totp`, `codigos_recuperacao` | Autenticação | Migrações Alembic em `database/migrations/versions/`, aplicadas pelo serviço `auth-migrate` antes de `auth1`/`auth2` arrancarem |
+| `utilizadores`, `segredos_totp`, `codigos_recuperacao` | Autenticação | Migrações Alembic em `database/migrations/versions/`, aplicadas pelo serviço `auth-migrate` |
 | `salas`, `reservas`, `reserva_slots`, `lista_espera`, `dispositivos` | Reservas | `criar_tabelas()` (SQLAlchemy) no arranque de `booking1`/`booking2`; com `SEMEAR_SALAS=true` são criadas 4 salas de teste |
 
-Cada serviço gere as suas próprias tabelas na mesma base de dados. Por isso, `reservas.utilizador_id` e `lista_espera.utilizador_id` são referências lógicas ao utilizador, sem chave estrangeira entre serviços.
-
-O ficheiro `database/schema.sql` é um *dump* do esquema de referência desenhado na 1.ª entrega (inclui `credenciais_presenca` e `eventos_auditoria`). Não é usado pelo arranque dos serviços e tem diferenças de nomes face aos modelos do código, por isso não deve ser carregado na base de dados da aplicação; serve como referência para as tabelas ainda por implementar.
+As aplicações de runtime e `auth-migrate` ligam-se ao PostgreSQL Patroni através de HAProxy. O serviço de migração espera até a base aceitar ligações antes de executar Alembic. As tabelas `reservas` e `lista_espera` têm referências lógicas a utilizadores, sem chave estrangeira entre serviços.
 
 ## Diagrama entidade-relação
 
@@ -97,7 +95,7 @@ erDiagram
 |---|---|
 | `utilizadores` | PK `id`; `UNIQUE (email)`; `CHECK perfil IN ('estudante', 'administrador')` |
 | `segredos_totp` | PK/FK `utilizador_id`; o segredo só fica ativo depois de `confirmado` |
-| `codigos_recuperacao` | FK `utilizador_id`; guarda apenas o hash do código. A tabela já existe, mas ainda não há rota que gere ou aceite códigos de recuperação |
+| `codigos_recuperacao` | FK `utilizador_id`; guarda apenas o hash do código. A tabela existe; geração e utilização de códigos não estão expostas pela API |
 | `salas` | `CHECK capacidade > 0`; `CHECK abertura < fecho` |
 | `dispositivos` | `UNIQUE (sala_id)`: no máximo um leitor por sala |
 | `reservas` | `CHECK estado IN ('confirmada', 'concluida', 'cancelada', 'libertada')`; `CHECK inicio < fim`; `CHECK n_pessoas > 0`; **`UNIQUE (utilizador_id, chave_idempotencia)`**; índice `(sala_id, inicio)` |
@@ -111,18 +109,18 @@ erDiagram
 | Reserva | `confirmada` | Gravada e com os slots ocupados |
 | Reserva | `concluida` | Previsto para reservas terminadas; o código ainda não atribui este estado |
 | Reserva | `cancelada` | Cancelada pelo estudante; slots libertados |
-| Reserva | `libertada` | Sem check-in no prazo (3.ª entrega); slots libertados |
+| Reserva | `libertada` | Sem check-in dentro da tolerância configurada; slots libertados |
 | Espera | `ativa` | À espera de vaga |
 | Espera | `atendida` | Recebeu uma reserva na realocação |
 | Espera | `expirada` | A janela pedida já passou |
 
 ## Replicação
 
-Todas as tabelas são replicadas para `postgres-replica` por *streaming replication* síncrona. A réplica está em modo de recuperação (`pg_is_in_recovery() = t`) e não aceita escritas. Para consultar os dados no pgAdmin, usar o primário em `localhost:15432` (ver `guia_execucao.md`).
+O cluster de runtime é composto por `patroni1` e `patroni2`, coordenados por três membros etcd; HAProxy encaminha as ligações para o líder Patroni. A configuração ativa usa modo síncrono com `synchronous_mode_strict=false`; o primário pode aceitar escritas sem standby síncrono, pelo que o sistema não promete perda zero em qualquer falha. O acesso publicado em `localhost:15432` também passa pelo HAProxy. As migrações de autenticação usam o mesmo endpoint.
 
 ## Por implementar
 
 | Tabela | Finalidade | Entrega |
 |---|---|---|
-| `eventos_auditoria` | Registo só de acrescento, com encadeamento por hash | 3.ª |
-| `credenciais_presenca` | Credenciais RFID guardadas como HMAC | Só se for usado RFID além do QR Code |
+| `eventos_auditoria` | Registo de eventos de segurança | Não existe no modelo/migrações atuais |
+| `credenciais_presenca` | Credenciais RFID guardadas como HMAC | Não usado; o check-in atual é por QR/MQTT |

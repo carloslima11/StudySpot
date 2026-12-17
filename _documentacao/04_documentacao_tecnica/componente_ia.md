@@ -1,6 +1,6 @@
 # Componente de Inteligência Artificial — motor CSP
 
-Código: `backend/booking_service/app/csp.py` (testes em `backend/booking_service/tests/test_csp.py`, 66 testes). Relatório da milestone: `Milestone2_IA_StudySpot.pdf`.
+Código: `backend/booking_service/app/csp.py` (testes em `backend/booking_service/tests/test_csp.py`). O relatório `Milestone2_IA_StudySpot.pdf` regista uma avaliação anterior; os testes atuais estão contabilizados em [`testes.md`](./testes.md).
 
 ## 1. Porque um CSP
 
@@ -43,8 +43,8 @@ O `fifo` avalia no máximo n·d combinações; o `maximizar` tem (d+1)ⁿ ramos 
 | Momento | Função | O que acontece |
 |---|---|---|
 | Novo pedido | `servico_reservas.criar_reserva` | Idempotência → CSP escolhe sala → locks Redis → INSERT. Se a restrição UNIQUE falhar porque outro pedido ganhou o slot, o CSP decide outra vez (até 3 vezes) |
-| No-show «3.ª entrega» | `libertar_e_realocar` | Liberta reservas sem check-in 15 min após o início e chama `realocar_espera` |
-| Realocação «3.ª entrega» | `realocar_espera` | Resolve toda a lista de espera de uma vez, por ordem de chegada, e grava com a chave `espera-<id>` |
+| No-show | `libertar_e_realocar` | Quando `TAREFA_PERIODICA_ATIVA=true` e o broker MQTT está ligado, liberta reservas sem check-in após a tolerância configurada (predefinição: 15 min) e chama `realocar_espera` |
+| Realocação | `realocar_espera` | Reavalia pedidos ativos; a configuração predefinida `CSP_ESTRATEGIA_REALOCACAO=adaptativa` seleciona `maximizar`; grava com a chave `espera-<id>` |
 
 O CSP decide o que é válido; a restrição UNIQUE da base de dados garante que não há duplicados. O motor comunica com o serviço através das interfaces `Repositorio` e `Locks`, o que permite testá-lo sem base de dados.
 
@@ -52,7 +52,7 @@ O CSP decide o que é válido; a restrição UNIQUE da base de dados garante que
 
 Na 1.ª entrega estavam previstos a biblioteca `python-constraint`, forward checking, as heurísticas MRV e de grau e AC-3. Na implementação optou-se por um motor próprio com `fifo` e `maximizar`: cada pedido novo é resolvido isoladamente e a realocação trata lotes pequenos, pelo que a propagação de restrições traria pouco ganho. O AC-3 também não se aplica sem cuidado ao `maximizar`, porque um pedido pode legitimamente ficar por atribuir.
 
-## 7. Próximos passos
+## 7. Estado e próximos passos
 
-- Expor a estratégia como parâmetro do serviço e usar o `maximizar` na realocação da lista de espera;
-- Medir a ocupação efetiva das salas com e sem libertação automática.
+- Medir a ocupação efetiva das salas com e sem libertação automática;
+- Registar no relatório final resultados atuais de desempenho, distinguindo-os das medições históricas da milestone.

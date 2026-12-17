@@ -7,13 +7,13 @@
 3. O estudante lê o QR com o telemóvel. Abre-se `https://<servidor>:8443/checkin/<id>?t=<token>`; se não tiver sessão, inicia sessão e volta à mesma página.
 4. O estudante toca em "Fazer check-in". O cliente web chama `POST /api/reservas/checkin` com `sala_id` e `token`.
 5. O serviço valida o token (HMAC-SHA256 com `CHECKIN_SEGREDO`, sala certa, não expirado) e procura uma reserva confirmada desse estudante nessa sala, entre 15 minutos antes do início e o fim.
-6. Com sucesso, publica um evento em `studyspot/salas/<id>/ecra/evento` e republica o estado da sala, que passa a `ocupada`.
+6. Com sucesso, publica um evento em `studyspot/salas/<id>/ecra/evento` e o próximo ciclo publica o estado da sala como `ocupada`.
 
-O token muda a cada 30 s e é válido durante mais 5 minutos (tempo para iniciar sessão com TOTP). É determinístico por janela de tempo, por isso as duas instâncias publicam o mesmo valor sem coordenação. O ESP32 não guarda segredo nenhum: só mostra o que recebe.
+O token do ecrã é assinado com HMAC-SHA256, é determinístico por sala e janela de 30 s e expira cinco minutos após o fim dessa janela. As duas instâncias podem, por isso, publicar o mesmo valor sem coordenação. O ESP32 não guarda segredo nenhum: só mostra a URL recebida. Há também um QR de reserva (`SS1`) com validade de 2 minutos, usado pelo dispositivo de leitura simulado.
 
 ## Contrato MQTT
 
-Broker: `mosquitto`, porta TLS 11883 no anfitrião e 8883 dentro da rede Docker.
+Broker: `mosquitto`, TLS obrigatório na porta 11883 do anfitrião e 8883 dentro da rede Docker. A autenticação e ACL restringem os tópicos por função.
 
 `studyspot/salas/<id>/ecra` (retido, JSON):
 
@@ -62,30 +62,70 @@ Compilar e carregar: `pio run -t upload` dentro de `firmware/ecra_sala`. As trê
 
 | Variável (`.env`) | Uso |
 |---|---|
-| `MQTT_ATIVO=true` | Liga o cliente MQTT dos serviços de reservas |
+| `MQTT_ATIVO=true` | Liga os clientes MQTT dos serviços de reservas e a publicação dos ecrãs |
 | `CHECKIN_SEGREDO` | Chave HMAC dos tokens |
 | `CHECKIN_URL_BASE` | Endereço que o telemóvel usa, por exemplo `https://192.168.1.50:8443` |
 | `BIND_IP=0.0.0.0` | Publica as portas 8443, 8080 e 11883 na rede local, para o ESP32 e o telemóvel |
-| `TAREFA_PERIODICA_ATIVA=true` | Liberta reservas sem check-in e realoca a lista de espera |
+| `TAREFA_PERIODICA_ATIVA=true` | Ativa o ciclo periódico de libertação e realocação (60 s); o fallback do Compose é `false`, embora o `.env.example` proponha `true` |
 
-O projeto não inclui um painel web de administração dos ecrãs. O estado é publicado pelo serviço de reservas diretamente no tópico MQTT de cada sala.
+O projeto não inclui um painel web de administração dos ecrãs. O estado é publicado pelo serviço de reservas diretamente no tópico MQTT de cada sala. As duas opções de ativação são independentes: MQTT pode publicar o ecrã sem ativar a tarefa de libertação automática.
 
 ## Segurança do broker
 
 **Configuração aplicada:** o broker exige autenticação, restringe os tópicos por função através de ACL e aceita apenas TLS. O utilizador `booking` é usado pelos serviços de reservas, `ecra-sala-1` só pode ler os tópicos do ecrã da Sala 1 e `dispositivo` só pode publicar check-ins e ler os respetivos resultados. A chave privada e as palavras-passe não são guardadas no Git.
 
-Para provisionar uma instalação local:
+Para provisionar uma instalação local pela primeira vez:
 
 1. Define `MQTT_BOOKING_PASSWORD`, `MQTT_SCREEN_PASSWORD` e `MQTT_DEVICE_PASSWORD` no `.env` (gera cada uma com `openssl rand -hex 32`);
 2. Gera a CA e o certificado do broker com `sh mosquitto/generate_tls_certs.sh <IP_DO_COMPUTADOR>`;
 3. Cria o ficheiro de palavras-passe com `docker compose --profile mqtt-setup run --rm mosquitto-passwords`;
 4. Copia `.certs/mqtt/ca.crt` para `MQTT_CA_CERT` em `firmware/ecra_sala/include/config_ecra.h`;
-5. Inicia/recria os serviços com `docker compose up -d --build`.
+5. Gera também o certificado HTTPS de desenvolvimento e inicia/recria os serviços:
+   ```bash
+   IP_ATUAL="$(ipconfig getifaddr en0)"
+   mkcert -cert-file .certs/studyspot.pem \
+     -key-file .certs/studyspot-key.pem "$IP_ATUAL" localhost 127.0.0.1
+   docker compose run --rm mosquitto-certificates
+   docker compose up -d --build
+   ```
 
-O dispositivo QR simulado usa `MQTT_DEVICE_USER`, `MQTT_DEVICE_PASSWORD` e a CA em `.certs/mqtt/ca.crt`; exporta as duas variáveis antes de executar o script. Se o IP do computador mudar, regenera o certificado e atualiza o IP no firmware antes de compilar/carregar. A CA existente é reutilizada.
+O dispositivo QR simulado usa `MQTT_DEVICE_USER`, `MQTT_DEVICE_PASSWORD` e a CA em `.certs/mqtt/ca.crt`; exporta as duas variáveis antes de executar o script. Não voltes a criar as palavras-passe quando apenas mudares de rede.
+
+## Mudança de rede/IP do computador
+
+O ecrã, o computador e o telefone têm de comunicar pela mesma rede local. Usa Wi-Fi de 2,4 GHz para o ESP32. Um hotspot de telefone pode impedir que os clientes acedam uns aos outros; se o telefone que vai ler o QR também fornece o hotspot, usa um router ou um segundo hotspot.
+
+Quando muda o IP do computador:
+
+1. Obtém o IP atual (macOS, interface Wi-Fi `en0`):
+   ```bash
+   ipconfig getifaddr en0
+   ```
+2. Em `firmware/ecra_sala/include/config_ecra.h`, atualiza `MQTT_HOST`; atualiza `WIFI_SSID` e `WIFI_PASSWORD` apenas se a rede/credencial mudou. Não partilhes estes valores nem os adiciones ao Git.
+3. No `.env`, mantém `BIND_IP=0.0.0.0` apenas numa rede confiável e define `CHECKIN_URL_BASE=https://<IP_ATUAL>:8443`.
+4. A partir da raiz do repositório, gera certificados para o novo endereço. O script MQTT reutiliza a CA existente, pelo que o certificado da CA embutido no firmware não muda:
+   ```bash
+   IP_ATUAL="$(ipconfig getifaddr en0)"
+   sh mosquitto/generate_tls_certs.sh "$IP_ATUAL"
+   mkcert -cert-file .certs/studyspot.pem \
+     -key-file .certs/studyspot-key.pem "$IP_ATUAL" localhost 127.0.0.1
+   ```
+5. Instala o certificado MQTT e recria os serviços que publicam/consomem os endereços:
+   ```bash
+   docker compose run --rm mosquitto-certificates
+   docker compose up -d --force-recreate mosquitto booking1 booking2 nginx
+   ```
+6. Se mudou o IP do broker ou o Wi-Fi, fecha o monitor serial, compila e carrega o firmware. Descobre a porta atual com `pio device list`:
+   ```bash
+   cd firmware/ecra_sala
+   ../../.venv/bin/pio run -e cyd_usbc -t upload --upload-port /dev/cu.usbserial-XXX
+   ```
+7. Testa `https://<IP_ATUAL>:8443` no telefone. O certificado `mkcert` é local e não é confiado automaticamente por outros dispositivos; a rede também tem de permitir tráfego entre clientes.
+
+Se apenas reiniciares o computador e o IP, Wi-Fi e certificados continuarem iguais, basta iniciar Docker Desktop e executar `docker compose up -d`; não alteres nem voltes a provisionar as credenciais MQTT.
 
 ## Limitações
 
 - A CA local é autoassinada e deve ser instalada no firmware; não substituas a verificação do certificado por uma ligação insegura.
-- O certificado HTTPS é autoassinado, por isso o telemóvel mostra um aviso na primeira vez.
+- O certificado HTTPS de desenvolvimento é local (`mkcert`); os telefones não confiam nele automaticamente. Para evitar o aviso, instala a CA local de forma segura no dispositivo ou usa uma CA confiável; não desatives a validação TLS.
 - Uma fotografia do QR enviada a quem não está na sala serve durante 5 minutos, mas só para quem tem uma reserva nessa sala e nesse horário.

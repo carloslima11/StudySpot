@@ -30,7 +30,7 @@
 
 8. **Palavras-chave:** reserva de salas, sistemas distribuídos, tolerância a faltas, replicação síncrona, idempotência, locks distribuídos, segurança informática, autenticação de dois fatores, TOTP, Argon2, inteligência artificial, CSP, IoT, MQTT, Docker.
 
-9. **Tecnologias utilizadas:** Python 3.12, FastAPI, Flask, Flask-Session, Gunicorn, SQLAlchemy, Alembic, PostgreSQL 18 (primário e réplica síncrona), Redis 7, Nginx, Eclipse Mosquitto (MQTT), paho-mqtt, segno (QR Codes), argon2-cffi, PyOTP, cryptography (AES-GCM), pytest, Docker, Docker Compose, GitHub, ClickUp.
+9. **Tecnologias utilizadas:** Python 3.12, FastAPI, Flask, Flask-Session, Gunicorn, SQLAlchemy, Alembic, PostgreSQL 18 com Patroni, etcd e HAProxy, Redis 7, Nginx, Eclipse Mosquitto (MQTT/TLS), paho-mqtt, QR Codes, argon2-cffi, PyOTP, cryptography (AES-GCM), pytest, Docker, Docker Compose, GitHub, ClickUp.
 
 10. **Entregas:**
 * 1.ª entrega (11/10/2026): análise e conceptualização;
@@ -39,4 +39,4 @@
 
 11. **Resumo curto:**
 
-O StudySpot é um sistema distribuído de reserva de salas de estudo universitárias, com autenticação de dois fatores (TOTP), validação automática de pedidos por Inteligência Artificial (Problema de Satisfação de Restrições) e check-in físico com QR Code e MQTT. Na 2.ª entrega, o protótipo corre em Docker Compose: duas instâncias do serviço de autenticação e duas do serviço de reservas atrás de um Nginx com HTTPS, Redis para sessões, tentativas de login e locks, e PostgreSQL com um primário e uma réplica síncrona. A combinação de locks no Redis, restrição UNIQUE na base de dados e chaves de idempotência impede reservas duplicadas, mesmo sob concorrência e falhas. A tolerância a faltas foi demonstrada parando instâncias e a réplica com o sistema em funcionamento. O check-in por QR Code e MQTT e a libertação automática de reservas sem check-in já têm código e testes, mas ficam desligados por omissão até à 3.ª entrega.
+O StudySpot é um sistema distribuído de reserva de salas de estudo universitárias, com autenticação TOTP, validação de pedidos por um motor CSP e check-in por QR Code/MQTT. A composição atual inclui duas instâncias dos serviços de autenticação e reservas e duas do cliente web, atrás de Nginx. O PostgreSQL é gerido por Patroni, com dois nós, três membros etcd e HAProxy. O check-in e a tarefa de libertação automática são configuráveis por ambiente. Locks Redis, restrições `UNIQUE` e chaves de idempotência protegem contra reservas duplicadas. Os relatórios PDF das entregas anteriores documentam os estados apresentados nessas datas, para a configuração atual, consultar a documentação técnica.

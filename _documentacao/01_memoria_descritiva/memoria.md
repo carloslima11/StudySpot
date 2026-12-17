@@ -21,7 +21,7 @@
 * Pedro Rosa (Sistemas Distribuídos); 
 * Samuel Gomes (Inteligência Artificial).
 
-- **Estado do documento:** atualizado na 2.ª entrega (15 de novembro de 2026).
+
 
 ## b) Resumo
 
@@ -36,9 +36,7 @@ A estas vertentes junta-se a ocupação ineficiente: salas reservadas que ningu�
 
 A solução é uma aplicação web em que os estudantes se autenticam com palavra-passe e um segundo fator (código TOTP gerado, por exemplo, no Authenticator) e submetem pedidos de reserva. Cada pedido é validado automaticamente por um motor de Inteligência Artificial, um Problema de Satisfação de Restrições (CSP), que verifica a capacidade da sala, o horário de funcionamento, a ausência de sobreposição e o limite diário de 4 horas por estudante. Quando não há vaga, o pedido entra numa lista de espera e o estudante recebe os motivos e alternativas. À porta de cada sala, um leitor (ESP32 ou simulado) lê o QR Code da reserva e envia o check-in por MQTT, as reservas sem check-in dentro do prazo são libertadas e a sala é atribuída à lista de espera.
 
-A arquitetura é distribuída e tolerante a faltas. Os serviços de autenticação e de reservas, desenvolvidos em Python com FastAPI, correm em duas instâncias sem estado cada, atrás de um Nginx que termina o HTTPS e balanceia os pedidos. Os dados persistem num PostgreSQL com um primário e uma réplica em replicação síncrona, e o Redis guarda as sessões, as tentativas de login e os locks distribuídos. A consistência das reservas combina um lock distribuído, uma restrição UNIQUE na base de dados e chaves de idempotência, de modo a impedir reservas duplicadas mesmo sob concorrência e perante falhas. Todos os componentes executam em containers Docker, geridos com Docker Compose.
-
-Na 1.ª entrega foram feitas a análise e a conceptualização. Na 2.ª entrega foi apresentado um protótipo funcional do sistema distribuído: login com 2FA, reservas validadas pelo CSP, lista de espera, concorrência, redundância das instâncias e replicação síncrona, com 165 testes automatizados e cenários de falha demonstrados ao vivo. A 3.ª entrega iremos ativar o check-in por QR Code e MQTT e a realocação automática, e fecha a avaliação experimental.
+Na configuração final, os serviços de autenticação e reservas correm em duas instâncias, assim como o cliente web, atrás de um Nginx. O Compose configura PostgreSQL com Patroni (dois nós), um DCS etcd de três membros e HAProxy para encaminhar para o líder. O Redis guarda sessões e locks, a consistência das reservas combina lock, restrição `UNIQUE` e idempotência. As migrações de autenticação e as aplicações de runtime usam o mesmo endpoint HAProxy/Patroni.
 
 ## c) Contexto
 
@@ -55,22 +53,21 @@ As salas de estudo de uma universidade são um recurso escasso e muito procurado
 
 ### Objetivos
 
-| # | Objetivo | Estado na 2.ª entrega |
+| # | Objetivo | Estado da versão final |
 |---|---|---|
 | 1 | Autenticar com palavra-passe e segundo fator (TOTP) | Implementado |
-| 2 | Arquitetura distribuída com redundância nas camadas de serviços e de dados | Implementado (2× auth, 2× booking, réplica síncrona); Nginx, Redis e cliente web continuam únicos |
+| 2 | Arquitetura distribuída com redundância nas camadas de serviços e de dados | Implementada e validada pela equipa (2× auth, booking e web, Patroni com 2 nós e etcd com 3, migrações no mesmo cluster de runtime) |
 | 3 | Impedir reservas duplicadas, mesmo sob concorrência e falhas | Implementado (lock Redis + UNIQUE + idempotência) |
 | 4 | Validar e atribuir reservas com um CSP | Implementado (motor próprio, 66 testes) |
-| 5 | Check-in IoT (MQTT) e libertação automática de reservas não utilizadas | Código e testes prontos, desligado por omissão (3.ª entrega) |
-| 6 | Definir o modelo de faltas e demonstrá-lo com falhas provocadas | Implementado e demonstrado |
-| 7 | Rastreabilidade das operações relevantes (auditoria) | Por implementar (3.ª entrega) |
-| 8 | Metodologia ágil, com controlo de versões e artefactos auditáveis | Em curso |
+| 5 | Check-in IoT (MQTT) e libertação automática de reservas não utilizadas | Implementado e validado pela equipa com ESP32, a ligação depende da rede e das credenciais locais |
+| 6 | Definir o modelo de faltas e demonstrá-lo com falhas provocadas | Implementado e validado pela equipa, os tempos medidos não foram fornecidos para este documento |
+| 7 | Metodologia ágil, com controlo de versões e artefactos auditáveis | Aplicada ao longo do projeto, documentação final preserva os registos das entregas anteriores |
 
 ## d) Processo
 
 ### Metodologia
 
-Metodologia ágil e iterativa, com ciclos curtos alinhados com as três entregas (11/10, 15/11 e 20/12 de 2026). Cada ciclo percorre as fases do briefing: análise e conceptualização, planeamento, prototipagem, implementação, teste e apresentação. Na 2.ª entrega, o trabalho seguiu esta ordem: serviços isolados com testes, integração em Docker Compose, redundância das instâncias e replicação, e por fim os cenários de falha e a demonstração.
+Metodologia ágil e iterativa, com ciclos curtos alinhados com as três entregas (11/10, 15/11 e 20/12 de 2026). Cada ciclo percorre as fases do briefing: análise e conceptualização, planeamento, prototipagem, implementação, teste e apresentação. Na 2.ª entrega, o trabalho seguiu esta ordem: serviços isolados com testes, integração em Docker Compose, redundância das instâncias e replicação, e por fim os cenários de falha e a demonstração. Na versão final, foram acrescentados o check-in IoT e a libertação automática de reservas não utilizadas.
 
 ### Ferramentas
 
@@ -92,9 +89,9 @@ Equipa de quatro elementos, com uma área principal cada: segurança informátic
 
 ### Descrição da solução desenvolvida
 
-Na 2.ª entrega, o StudySpot é um protótipo funcional executado com `docker compose up`. O estudante regista-se, configura o TOTP com um QR Code e inicia sessão em dois passos. Na página de reserva indica o número de pessoas, o dia e o horário, o motor CSP escolhe a sala mais pequena que serve, e a grelha de disponibilidade mostra a ocupação de todas as salas. Se não houver vaga, o pedido pode ficar em lista de espera até uma hora indicada. Em "As minhas reservas" o estudante vê o QR de check-in e pode cancelar.
+Na 2.ª entrega, o protótipo permitia registo, TOTP, reservas, lista de espera e cancelamento. Na versão final existe também o fluxo de check-in por QR/MQTT: o ecrã publica uma URL assinada que abre a página de check-in, e o serviço de reservas valida a sala, o token e a reserva ativa. A equipa confirma que o fluxo foi testado com o ESP32.
 
-Por baixo, o Nginx distribui os pedidos pelas instâncias `auth1`/`auth2` e `booking1`/`booking2` e deteta instâncias em falha. As sessões, as tentativas de login e os locks estão no Redis. Cada escrita só é confirmada depois de gravada no primário e na réplica do PostgreSQL. As capturas do protótipo estão em `02_imagens/img_09.png` a `img_14.png` e a arquitetura em `img_06.png`.
+Por baixo, o Nginx distribui os pedidos pelas instâncias web, auth e booking. O HAProxy encaminha ligações PostgreSQL para o líder do cluster Patroni. A arquitetura final está descrita em `arquitetura_sistema.md`. As capturas `img_09.png` a `img_15.png` e os relatórios PDF são artefactos históricos da 2.ª entrega, não capturas da configuração final.
 
 ### Funcionalidades principais
 
@@ -102,17 +99,18 @@ Por baixo, o Nginx distribui os pedidos pelas instâncias `auth1`/`auth2` e `boo
 - Reserva de salas com validação automática por CSP, recusa fundamentada, alternativas e lista de espera;
 - Consulta da disponibilidade de todas as salas, por dia e em blocos de 30 minutos;
 - Consulta e cancelamento das próprias reservas, QR Code de check-in e perfil com o resumo das reservas;
-- Página de estado com os health checks dos serviços;
-- Tolerância a faltas demonstrada com falhas provocadas;
-- Check-in por QR Code e MQTT e libertação automática de reservas sem check-in (código pronto, desligado por omissão).
+- Página de estado com os health checks das APIs e dependências verificadas;
+- Tolerância a faltas demonstrada na topologia final, conforme validação reportada pela equipa;
+- Check-in por QR Code/MQTT com firmware ESP32 e autenticação TLS;
+- Libertação automática de reservas sem check-in e realocação, quando `TAREFA_PERIODICA_ATIVA=true`.
 
 ### Contributos relevantes
 
 - Modelo de faltas com garantias e não-garantias explícitas, validado com falhas provocadas;
 - Consistência das reservas assente na base de dados (restrição única por slot), com o lock distribuído como otimização e a idempotência para reenvios;
-- Replicação síncrona que privilegia a durabilidade: uma reserva confirmada nunca existe só no primário;
+- PostgreSQL com Patroni e modo síncrono configurado; `synchronous_mode_strict=false` permite priorizar disponibilidade, sem garantia de perda zero quando não há standby síncrono;
 - Motor CSP próprio, explicável, com duas estratégias (FIFO e maximizar) e análise de desempenho;
-- 165 testes automatizados (135 reservas, 27 autenticação, 3 cliente web).
+- 181 testes automatizados passaram na revisão documental (147 reservas, 27 autenticação, 7 cliente web).
 
 ## f) Reflexão
 
@@ -120,21 +118,20 @@ Por baixo, o Nginx distribui os pedidos pelas instâncias `auth1`/`auth2` e `boo
 
 - Definir primeiro as garantias que o sistema oferece e só depois escolher os mecanismos que as cumprem;
 - Um lock distribuído reduz a contenção, mas só uma restrição na base de dados garante a correção;
-- A replicação síncrona tem um custo real: com a réplica parada, as escritas ficam à espera. É uma escolha de consistência contra disponibilidade, e tem de ser explicada ao utilizador;
+- Com `synchronous_mode_strict=false`, o primário pode aceitar escritas sem standby síncrono; a disponibilidade aumenta, mas um failover pode perder escritas ainda não replicadas;
 - O Nginx não repete um POST já enviado a uma instância que falhou, sem chave de idempotência, o reenvio do utilizador podia criar uma reserva duplicada;
-- Ficheiros de configuração com fins de linha do Windows (CRLF) partem os scripts dos containers, os scripts em `database/postgres/` têm de ficar com fins de linha LF, o que um `.gitattributes` pode garantir;
+- Ficheiros de configuração com fins de linha do Windows (CRLF) podem partir scripts dos containers; manter os scripts com fins de linha LF evita esse problema;
 - A coerência entre relatório, slides e modelo de faltas exige revisão cruzada entre as áreas.
 
 ### Limitações
 
-- Instâncias únicas de Nginx, Redis, cliente web e broker MQTT;
-- Promoção manual do primário do PostgreSQL; 
-- A réplica não serve leituras; 
+- Instâncias únicas de Nginx, HAProxy, Redis e broker MQTT;
+- Patroni está configurado com `synchronous_mode_strict=false`: sem standby síncrono, o primário pode continuar a aceitar escritas, pelo que não se garante perda zero em todos os cenários de failover;
 - Sem token CSRF nos formulários; 
-- Sem auditoria encadeada por hash; 
-- Certificado HTTPS autoassinado; 
-- Dispositivos IoT simulados.
+- Sem tabela/serviço de auditoria e sem endpoints de recuperação TOTP;
+- Certificados HTTPS/MQTT locais e não confiados automaticamente por telemóveis;
+- Endereços IP e conectividade dependem da rede local; alguns hotspots isolam clientes.
 
-### Trabalho futuro
+### Evolução futura
 
-Na 3.ª entrega: ativar o check-in por QR Code e MQTT e a realocação automática da lista de espera, introduzir redundância no Redis, automatizar ou documentar a promoção do PostgreSQL, adicionar uma segunda réplica para que a paragem de uma réplica não bloqueie as escritas, medir os tempos de recuperação de cada cenário, acrescentar a auditoria e finalizar a documentação.
+As melhorias fora do âmbito desta versão incluem token CSRF nos formulários, auditoria de eventos de segurança e endpoints de recuperação TOTP. Os passos para atualizar credenciais e endereços IoT ao mudar de rede estão em `checkin_iot.md`.
