@@ -187,9 +187,7 @@ Respostas possíveis: 201 confirmada, 200 duplicada, 202 espera, 422 recusada, 4
 
 O cluster usa `synchronous_mode=true` e `synchronous_mode_strict=false`: quando há standby síncrono elegível, as confirmações seguem a replicação síncrona; sem standby, o primário pode continuar a aceitar escritas. Nesse caso, um failover pode perder escritas ainda não replicadas.
 
-O cluster usa `synchronous_mode=true` e `synchronous_mode_strict=false`: quando há standby síncrono elegível, as confirmações seguem a replicação síncrona; sem standby, o primário pode continuar a aceitar escritas. Nesse caso, um failover pode perder escritas ainda não replicadas.
-
-## 4. Sequência: check-in por QR Code «3.ª entrega»
+## 4. Sequência: check-in por QR Code/MQTT
 
 Código e testes prontos; ativado com `MQTT_ATIVO=true` e `CHECKIN_SEGREDO`.
 
