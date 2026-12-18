@@ -52,7 +52,6 @@ O CSP decide o que é válido; a restrição UNIQUE da base de dados garante que
 
 Na 1.ª entrega estavam previstos a biblioteca `python-constraint`, forward checking, as heurísticas MRV e de grau e AC-3. Na implementação optou-se por um motor próprio com `fifo` e `maximizar`: cada pedido novo é resolvido isoladamente e a realocação trata lotes pequenos, pelo que a propagação de restrições traria pouco ganho. O AC-3 também não se aplica sem cuidado ao `maximizar`, porque um pedido pode legitimamente ficar por atribuir.
 
-## 7. Estado e próximos passos
+## 7. Estado na versão final
 
-- Medir a ocupação efetiva das salas com e sem libertação automática;
-- Registar no relatório final resultados atuais de desempenho, distinguindo-os das medições históricas da milestone.
+O `fifo` é a estratégia usada para pedidos individuais; a realocação periódica usa a estratégia adaptativa configurada no serviço. Os números da secção de desempenho são medições da milestone de IA e mantêm-se como dados históricos, não como benchmark da versão final.

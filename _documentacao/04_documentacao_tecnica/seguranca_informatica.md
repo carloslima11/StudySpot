@@ -46,11 +46,13 @@ Código: `backend/auth_service/app/core/` (`security.py`, `sessions.py`, `rateli
 
 ## 5. Dados pessoais (RGPD)
 
-O sistema guarda apenas o necessário: nome, email, perfil e histórico de reservas. Os prazos de conservação e o direito ao apagamento ficam definidos na versão final.
+O sistema guarda nome, email, perfil e histórico de reservas. Esta implementação não define prazos de conservação nem um fluxo de apagamento de dados pessoais; esses aspetos devem ser formalizados fora do protótipo.
 
 ## 6. Por implementar
 
-- Token CSRF nos formulários do cliente web;
-- Auditoria das operações relevantes, só de acrescento e encadeada por hash;
-- Códigos de recuperação;
+- Não existe token CSRF nos formulários do cliente web;
+- Não existe tabela/serviço de auditoria de eventos de segurança;
+- A tabela de códigos de recuperação existe, mas não há fluxo de geração/utilização nem endpoints;
 - TLS entre o Nginx e os serviços, se o sistema sair do ambiente local.
+
+As migrações de autenticação e as instâncias de runtime ligam-se ao mesmo cluster Patroni através de HAProxy. O serviço de migração espera que a base esteja acessível antes de aplicar o esquema.

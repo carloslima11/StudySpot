@@ -43,6 +43,7 @@ O código está em `firmware/ecra_sala/` (PlatformIO, Arduino para ESP32). Instr
 | Placa | Ambiente | Ecrã |
 |---|---|---|
 | ESP32-2432S028R ("Cheap Yellow Display") | `cyd` (por omissão) | ILI9341 2,8", 320×240 |
+| ESP32-32E 2,8" com USB-C (E32R28T/Hosyond) | `cyd_usbc` | ILI9341V 2,8", 320×240 |
 | LilyGO TTGO T-Display | `tdisplay` | ST7789 1,14", 240×135 |
 | ESP32 DevKit + módulo ILI9341 SPI | `esp32dev_ili9341` | ILI9341 2,4"/2,8", ligado por fios |
 
@@ -56,7 +57,7 @@ O que o firmware faz:
 
 Configuração em `firmware/ecra_sala/include/config_ecra.h` (copiado de `config_ecra.example.h`, ignorado pelo Git): rede Wi-Fi, IP do computador com o Docker, porta 11883, número da sala, utilizador/palavra-passe próprios e certificado da CA MQTT.
 
-Compilar e carregar: `pio run -t upload` dentro de `firmware/ecra_sala`. As três placas compilam sem erros (Arduino ESP32 2.0.17, PubSubClient 2.8, ArduinoJson 7.2.1, TFT_eSPI 2.5.43, QR Code generator da Nayuki 1.8.0).
+Compilar e carregar: `pio run -t upload` dentro de `firmware/ecra_sala`. Os quatro ambientes de placa compilam sem erros (Arduino ESP32 2.0.17, PubSubClient 2.8, ArduinoJson 7.2.1, TFT_eSPI 2.5.43, QR Code generator da Nayuki 1.8.0). O ambiente `cyd_usbc` usa velocidade de upload de 115200 baud.
 
 ## Configuração do servidor
 
@@ -82,7 +83,8 @@ Para provisionar uma instalação local pela primeira vez:
 4. Copia `.certs/mqtt/ca.crt` para `MQTT_CA_CERT` em `firmware/ecra_sala/include/config_ecra.h`;
 5. Gera também o certificado HTTPS de desenvolvimento e inicia/recria os serviços:
    ```bash
-   IP_ATUAL="$(ipconfig getifaddr en0)"
+   # Substitui en1 pela interface Wi-Fi ativa no teu Mac.
+   IP_ATUAL="$(ipconfig getifaddr en1)"
    mkcert -cert-file .certs/studyspot.pem \
      -key-file .certs/studyspot-key.pem "$IP_ATUAL" localhost 127.0.0.1
    docker compose run --rm mosquitto-certificates
@@ -97,15 +99,18 @@ O ecrã, o computador e o telefone têm de comunicar pela mesma rede local. Usa 
 
 Quando muda o IP do computador:
 
-1. Obtém o IP atual (macOS, interface Wi-Fi `en0`):
+1. Identifica a interface Wi-Fi ativa no macOS e obtém o respetivo IP. O nome da interface pode ser `en0`, `en1` ou outro:
    ```bash
-   ipconfig getifaddr en0
+   networksetup -listallhardwareports
+   ipconfig getifaddr en1
    ```
+   Substitui `en1` pela interface Wi-Fi identificada.
 2. Em `firmware/ecra_sala/include/config_ecra.h`, atualiza `MQTT_HOST`; atualiza `WIFI_SSID` e `WIFI_PASSWORD` apenas se a rede/credencial mudou. Não partilhes estes valores nem os adiciones ao Git.
 3. No `.env`, mantém `BIND_IP=0.0.0.0` apenas numa rede confiável e define `CHECKIN_URL_BASE=https://<IP_ATUAL>:8443`.
 4. A partir da raiz do repositório, gera certificados para o novo endereço. O script MQTT reutiliza a CA existente, pelo que o certificado da CA embutido no firmware não muda:
    ```bash
-   IP_ATUAL="$(ipconfig getifaddr en0)"
+   # Substitui en1 pela interface Wi-Fi ativa no teu Mac.
+   IP_ATUAL="$(ipconfig getifaddr en1)"
    sh mosquitto/generate_tls_certs.sh "$IP_ATUAL"
    mkcert -cert-file .certs/studyspot.pem \
      -key-file .certs/studyspot-key.pem "$IP_ATUAL" localhost 127.0.0.1

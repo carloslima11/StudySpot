@@ -1,6 +1,6 @@
 # Diagramas UML — StudySpot
 
-Atualizado na 2.ª entrega para refletir o código implementado. As versões da 1.ª entrega estão em `02_imagens/img_02.png` a `img_05.png`; as figuras da 2.ª entrega estão em `img_06.png` (arquitetura), `img_07.png` (sequência da reserva) e `img_08.png` (modelo de dados).
+Estado documental: versão final, 18 de dezembro de 2026. As figuras PNG das primeiras entregas são registos históricos; os diagramas Mermaid abaixo descrevem os fluxos implementados e as limitações conhecidas.
 
 ## 1. Diagrama de classes
 
@@ -164,10 +164,13 @@ sequenceDiagram
         B->>B: Motor CSP escolhe sala e horário
         alt Existe solução
             B->>R: SET NX PX 5000 por (sala, slot), por ordem
-            B->>DB: INSERT reserva + slots
-            DB->>S: WAL
-            S-->>DB: Gravado
-            DB-->>B: COMMIT
+            B->>H: INSERT reserva + slots
+            H->>P: Encaminha para o líder
+            opt Standby síncrono disponível
+                P->>S: Replica WAL
+                S-->>P: Confirmação WAL
+            end
+            P-->>B: COMMIT
             B->>R: Liberta os locks
             B-->>W: 201 confirmada
         else Conflito UNIQUE (outro pedido gravou o slot)
@@ -181,6 +184,10 @@ sequenceDiagram
 ```
 
 Respostas possíveis: 201 confirmada, 200 duplicada, 202 espera, 422 recusada, 409 slot bloqueado por outro pedido em curso, 503 Redis indisponível.
+
+O cluster usa `synchronous_mode=true` e `synchronous_mode_strict=false`: quando há standby síncrono elegível, as confirmações seguem a replicação síncrona; sem standby, o primário pode continuar a aceitar escritas. Nesse caso, um failover pode perder escritas ainda não replicadas.
+
+O cluster usa `synchronous_mode=true` e `synchronous_mode_strict=false`: quando há standby síncrono elegível, as confirmações seguem a replicação síncrona; sem standby, o primário pode continuar a aceitar escritas. Nesse caso, um failover pode perder escritas ainda não replicadas.
 
 ## 4. Sequência: check-in por QR Code «3.ª entrega»
 

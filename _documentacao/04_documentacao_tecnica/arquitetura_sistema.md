@@ -1,8 +1,10 @@
 # Arquitetura do sistema — StudySpot
 
-Atualizado na 2.ª entrega. Figuras em `02_imagens/`: `img_01.png` (proposta da 1.ª entrega) e `img_06.png` (arquitetura implementada na 2.ª entrega). Descrição completa no `Relatorio_2a_Entrega_StudySpot.pdf`, capítulo 7.
+Estado documental: versão final, 18 de dezembro de 2026. `img_16.png` representa a arquitetura final; `img_01.png` e `img_06.png` ficam preservadas como registos das entregas anteriores.
 
-![Arquitetura da 2.ª entrega](../02_imagens/img_06.png)
+![Arquitetura final do StudySpot](../02_imagens/img_16.png)
+
+O rótulo `patroni1 Leader` na imagem é ilustrativo: Patroni pode eleger qualquer nó como líder. O serviço de migração `auth-migrate` é executado à parte no arranque e não aparece como instância permanente no diagrama.
 
 ## Componentes
 

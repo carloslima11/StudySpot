@@ -4,12 +4,14 @@
 
 | Ficheiro | Conteúdo |
 |---|---|
-| `Relatorio_Projeto_Desenvolvimento_de_Software_StudySpot.pdf` | Relatório da 1.ª entrega (análise e conceptualização) |
-| `Relatorio_2a_Entrega_StudySpot.pdf` | Relatório da 2.ª entrega (protótipo distribuído) |
-| `Milestone2_IA_StudySpot.pdf` | Milestone 2 de Inteligência Artificial (motor CSP) |
-| `Wireframes_StudySpot.pdf` | Quatro propostas de wireframe da interface |
-| `StudySpot_2a_Entrega_vfinal.pdf` | Versão final do relatório da 2.ª entrega |
-| `h_f_wireframes.pdf` | Wireframes adicionais |
+| [`Relatorio_Projeto_Desenvolvimento_de_Software_StudySpot.pdf`](./Relatorio_Projeto_Desenvolvimento_de_Software_StudySpot.pdf) | Relatório da 1.ª entrega (análise e conceptualização) |
+| [`Relatorio_2a_Entrega_StudySpot.pdf`](./Relatorio_2a_Entrega_StudySpot.pdf) | Relatório da 2.ª entrega (protótipo distribuído) |
+| [`Milestone2_IA_StudySpot.pdf`](./Milestone2_IA_StudySpot.pdf) | Milestone 2 de Inteligência Artificial (motor CSP) |
+| [`Wireframes_StudySpot.pdf`](../05_artefactos/Wireframes_StudySpot.pdf) | Quatro propostas de wireframe da interface |
+| [`StudySpot_2a_Entrega_vfinal.pdf`](./StudySpot_2a_Entrega_vfinal.pdf) | Versão final do relatório da 2.ª entrega |
+| [`h_f_wireframes.pdf`](../05_artefactos/h_f_wireframes.pdf) | Wireframes adicionais |
+| [`StudySpot_Apresentacao_final.pptx.pdf`](./StudySpot_Apresentacao_final.pptx.pdf) | Apresentação da versão final |
+| [Vídeo de motion design](../03_videos/StudySpot%20-%20motion%20design%20%28com%20musica%29.MP4) | Vídeo motion design com música |
 
 ## Documentos técnicos
 

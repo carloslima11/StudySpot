@@ -1,6 +1,6 @@
 # Estrutura da base de dados — StudySpot (PostgreSQL)
 
-Atualizado na 2.ª entrega. O modelo descrito aqui é o que o código cria e usa. Figura: `02_imagens/img_08.png`.
+Estado documental: versão final, 18 de dezembro de 2026. A figura `02_imagens/img_08.png` é histórica; as tabelas abaixo seguem os modelos e migrações atuais.
 
 ![Modelo entidade-relação](../02_imagens/img_08.png)
 
@@ -120,9 +120,9 @@ erDiagram
 
 Todas as tabelas são replicadas para `postgres-replica` por *streaming replication* síncrona. A réplica está em modo de recuperação (`pg_is_in_recovery() = t`) e não aceita escritas. Para consultar os dados no pgAdmin, usar o primário em `localhost:15432` (ver `guia_execucao.md`).
 
-## Por implementar
+## Limitações e elementos fora do âmbito
 
 | Tabela | Finalidade | Entrega |
 |---|---|---|
-| `eventos_auditoria` | Registo só de acrescento, com encadeamento por hash | 3.ª |
-| `credenciais_presenca` | Credenciais RFID guardadas como HMAC | Só se for usado RFID além do QR Code |
+| `eventos_auditoria` | Registo de eventos de segurança | Não existe no modelo/migrações atuais |
+| `credenciais_presenca` | Credenciais RFID guardadas como HMAC | Não usado; o check-in atual é por QR/MQTT |

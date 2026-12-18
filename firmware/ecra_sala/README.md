@@ -41,7 +41,7 @@ Um buzzer ativo opcional liga a um GPIO livre (por exemplo 27) e ao GND; define 
 | Constante | Valor |
 |---|---|
 | `WIFI_SSID`, `WIFI_PASSWORD` | Rede Wi-Fi (2,4 GHz) onde está o computador com o Docker |
-| `MQTT_HOST` | IP desse computador na rede local (no Mac: `ipconfig getifaddr en0`) |
+| `MQTT_HOST` | IP desse computador na rede local (no Mac, identifica a interface Wi-Fi com `networksetup -listallhardwareports` e consulta-a com `ipconfig getifaddr <interface>`) |
 | `MQTT_PORT` | `11883` (porta TLS publicada pelo Docker Compose) |
 | `MQTT_USER`, `MQTT_PASSWORD` | `ecra-sala-1` e o valor de `MQTT_SCREEN_PASSWORD` no `.env` |
 | `MQTT_TLS`, `MQTT_CA_CERT` | `1` e o conteúdo PEM de `.certs/mqtt/ca.crt` |
@@ -64,15 +64,18 @@ Os ficheiros de certificados ficam em `.certs/mqtt/` (ignorado pelo Git). O brok
 
 O ESP32 e o telemóvel têm de conseguir comunicar com o computador pela mesma rede local. Usa Wi-Fi de 2,4 GHz; redes de convidados e alguns hotspots isolam os clientes. Não uses o mesmo telefone como hotspot e leitor do QR se esse hotspot não permitir acesso ao Mac.
 
-1. Obtém o IP atual do computador (macOS, Wi-Fi `en0`):
+1. Identifica a interface Wi-Fi ativa do computador; no macOS pode ser `en0`, `en1` ou outro:
    ```bash
-   ipconfig getifaddr en0
+   networksetup -listallhardwareports
+   ipconfig getifaddr en1
    ```
+   Substitui `en1` pela interface Wi-Fi identificada.
 2. Em `include/config_ecra.h`, atualiza `WIFI_SSID`/`WIFI_PASSWORD` apenas se mudaram e atualiza `MQTT_HOST` para o IP atual. Não partilhes nem guardes as credenciais no Git.
 3. No `.env`, atualiza `CHECKIN_URL_BASE` para `https://<IP_ATUAL>:8443` e mantém `BIND_IP=0.0.0.0` apenas numa rede confiável.
 4. A partir da raiz do projeto, regenera os certificados e recria os serviços:
    ```bash
-   IP_ATUAL="$(ipconfig getifaddr en0)"
+   # Substitui en1 pela interface Wi-Fi ativa no teu Mac.
+   IP_ATUAL="$(ipconfig getifaddr en1)"
    sh mosquitto/generate_tls_certs.sh "$IP_ATUAL"
    mkcert -cert-file .certs/studyspot.pem \
      -key-file .certs/studyspot-key.pem "$IP_ATUAL" localhost 127.0.0.1
@@ -114,4 +117,4 @@ Se a placa não aparecer na USB no macOS, usar um cabo de dados (não só de car
 
 ## Verificação
 
-As placas `cyd`, `tdisplay` e `esp32dev_ili9341` compilam sem erros nem avisos do código do projeto (Arduino ESP32 2.0.17), com e sem TLS. A leitura do JSON, a conversão de texto e a geração do QR foram testadas no computador. O `cyd_usbc` usa o mesmo código e só muda os pinos dos LED.
+Os quatro ambientes (`cyd`, `cyd_usbc`, `tdisplay` e `esp32dev_ili9341`) compilam sem erros nem avisos do código do projeto (Arduino ESP32 2.0.17), com e sem TLS. A leitura do JSON, a conversão de texto e a geração do QR foram testadas no computador. O `cyd_usbc` usa o mesmo código e só muda os pinos dos LED; a velocidade de upload está definida em 115200 baud.

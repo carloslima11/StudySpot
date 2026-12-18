@@ -78,7 +78,7 @@ GitHub (branch `main` só com as versões entregues, branch `develop` para o tra
 
 ### Tecnologias
 
-Python 3.12, FastAPI, Flask, SQLAlchemy, Alembic, PostgreSQL 18 (primário e réplica síncrona), Redis 7, Nginx, Eclipse Mosquitto (MQTT), argon2-cffi, PyOTP, cryptography (AES-GCM), segno, Docker, Docker Compose e pytest.
+Python 3.12, FastAPI, Flask, SQLAlchemy, Alembic, PostgreSQL 18 gerido por Patroni (dois nós), etcd, HAProxy, Redis 7, Nginx, Eclipse Mosquitto (MQTT/TLS), argon2-cffi, PyOTP, cryptography (AES-GCM), segno, Docker, Docker Compose, PlatformIO e pytest. O modo síncrono não estrito favorece disponibilidade, mas não garante perda zero se o primário falhar antes de replicar uma escrita.
 
 Face à 1.ª entrega, duas escolhas mudaram com a implementação:
 - **Cliente web em Flask em vez de Streamlit:** o Streamlit guarda o estado de cada utilizador na memória do processo, o que dificulta pôr várias instâncias atrás de um balanceador. Com Flask, a sessão fica no Redis e o cliente web é stateless como os restantes serviços;
@@ -112,7 +112,7 @@ Por baixo, o Nginx distribui os pedidos pelas instâncias `auth1`/`auth2` e `boo
 - Consistência das reservas assente na base de dados (restrição única por slot), com o lock distribuído como otimização e a idempotência para reenvios;
 - Replicação síncrona que privilegia a durabilidade: uma reserva confirmada nunca existe só no primário;
 - Motor CSP próprio, explicável, com duas estratégias (FIFO e maximizar) e análise de desempenho;
-- 165 testes automatizados (135 reservas, 27 autenticação, 3 cliente web).
+- Última execução registada em 17/12/2026: 181 testes automatizados passaram (147 reservas, 27 autenticação, 7 cliente web).
 
 ## f) Reflexão
 

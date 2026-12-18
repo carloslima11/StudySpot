@@ -1,6 +1,6 @@
 # Modelo de Faltas – StudySpot
 
-Estado documental: versão final, 17 de dezembro de 2026. A equipa reporta os cenários D1–D7 como executados com sucesso; não foram fornecidos tempos de recuperação para este documento. O procedimento está no [Guião de teste de tolerância a falhas](./guiao_teste_tolerancia_falhas.md).
+Estado documental: versão final, 18 de dezembro de 2026. A equipa reporta os cenários D1–D7 como executados com sucesso; não foram fornecidos tempos de recuperação para este documento. O procedimento está no [Guião de teste de tolerância a falhas](./guiao_teste_tolerancia_falhas.md).
 
 ## 1. Objetivo
 
@@ -12,7 +12,7 @@ Considera-se um modelo de faltas por paragem (*crash*): um componente deixa de r
 
 ## 2. Visão geral da arquitetura
 
-![Arquitetura](../02_imagens/img_06.png)
+![Arquitetura final](../02_imagens/img_16.png)
 
 - **Cliente web** (`web`, `web2`): Flask + Gunicorn, duas instâncias;
 - **Nginx** (`nginx`): proxy reverso, TLS e balanceador, uma instância;

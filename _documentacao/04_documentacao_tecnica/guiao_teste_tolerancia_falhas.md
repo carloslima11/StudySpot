@@ -1,6 +1,6 @@
 # Guião de teste de tolerância a falhas
 
-Estado documental: versão final, 17 de dezembro de 2026. A equipa reporta que os cenários D1–D7 foram executados com sucesso; os tempos de recuperação não foram fornecidos para este documento. Os comandos não removem volumes; executa na raiz, com Docker Desktop ativo e `.env` preenchido.
+Estado documental: versão final, 18 de dezembro de 2026. A equipa reporta que os cenários D1–D7 foram executados com sucesso; os tempos de recuperação não foram fornecidos para este documento. Os comandos não removem volumes; executa na raiz, com Docker Desktop ativo e `.env` preenchido.
 
 > **Cuidados:** não executes `docker compose down -v`. Confirma o líder Patroni antes de parar um nó. A aplicação e `auth-migrate` usam HAProxy/Patroni.
 
@@ -25,7 +25,7 @@ docker compose logs -f --tail=50 nginx web web2 auth1 auth2 booking1 booking2 ha
 
 Deixar este terminal aberto. `Ctrl+C` termina apenas a visualização dos logs, não os containers.
 
-No **Terminal 3**, confirmar os endpoints através do Nginx e o estado síncrono:
+No **Terminal 3**, confirmar os endpoints através do Nginx e o estado do cluster:
 
 ```bash
 curl -k -i https://127.0.0.1:8443/health/ready
@@ -34,7 +34,7 @@ docker compose exec -T patroni1 patronictl -c /etc/patroni.yml list
 curl -i http://127.0.0.1:7000/
 ```
 
-Esperado: os health checks devolvem `200`; `patronictl list` identifica o líder e o standby; HAProxy mostra os servidores e verifica `/primary`.
+Esperado: os health checks devolvem `200`; `patronictl list` identifica o líder e o standby; HAProxy mostra os servidores e verifica `/primary`. Com `synchronous_mode_strict=false`, o líder pode continuar a aceitar escritas sem standby síncrono; não assumir perda zero.
 
 Abrir a interface em `https://localhost:8443` e aceitar o certificado local. Se ainda não houver uma conta de teste, selecionar **Criar conta**, preencher os dados, configurar o TOTP no Google Authenticator e confirmar o primeiro código; depois, iniciar sessão com a palavra-passe e o código TOTP. Para os cenários seguintes, usar uma conta já criada. A página **Estado** mostra se os serviços respondem.
 
@@ -155,7 +155,7 @@ Com o broker indisponível, a tarefa deve saltar o ciclo e não libertar reserva
 ## 10. Reposição e registo dos resultados
 
 ```bash
-docker compose start auth1 booking1 patroni1 patroni2 etcd1 etcd2 etcd3
+docker compose up -d
 docker compose ps
 ```
 

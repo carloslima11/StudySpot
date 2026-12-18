@@ -1,6 +1,6 @@
 # Interface web — StudySpot
 
-O cliente web (`frontend/web_client/`) é uma aplicação Flask com páginas geradas no servidor (templates Jinja em `templates/`) e estilos próprios em `static/`. Foi desenhado a partir das propostas de wireframe em `Wireframes_StudySpot.pdf`: a versão implementada segue a **Proposta 1 · Caderno** (formulário à esquerda e grelha de disponibilidade à direita), com a identidade visual dos slides (títulos em marcador, fundo papel, verde-lima para o pedido do estudante).
+O cliente web (`frontend/web_client/`) é uma aplicação Flask com páginas geradas no servidor (templates Jinja em `templates/`) e estilos próprios em `static/`. Foi desenhado a partir das propostas de wireframe em `Wireframes_StudySpot.pdf`: a versão implementada segue a **Proposta 1 · Caderno** (formulário à esquerda e grelha de disponibilidade à direita), com a identidade visual dos slides (títulos em marcador, fundo papel, verde-lima para o pedido do estudante). As capturas `img_09.png` a `img_15.png` documentam a interface da 2.ª entrega; mantêm-se como referência histórica, não como capturas da versão final.
 
 ## Princípios
 
